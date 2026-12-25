@@ -1,0 +1,103 @@
+<h2 mat-dialog-title>Record a payment</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content>
+    @if (error(); as message) {
+      <div class="alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    @if (fixed; as inv) {
+      <div class="summary">
+        <div><strong>{{ inv.invoiceNumber }}</strong> · {{ inv.tenant.name }} · unit {{ inv.unit.unitNumber }}</div>
+        <div class="muted">Due {{ formatDate(inv.dueDate) }} · still owed <strong>{{ money(inv.balance) }}</strong></div>
+      </div>
+    } @else {
+      @if (loadingInvoices()) {
+        <div class="loading"><mat-spinner diameter="20" /> Loading unpaid invoices...</div>
+      }
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>Invoice being paid</mat-label>
+        <mat-select formControlName="invoice" (selectionChange)="onInvoicePicked($event.value)">
+          @for (g of groups(); track g.name) {
+            <mat-optgroup [label]="g.name">
+              @for (o of g.invoices; track o.id) {
+                <mat-option [value]="o.id">{{ optionText(o) }}</mat-option>
+              }
+            </mat-optgroup>
+          }
+        </mat-select>
+        @if (form.controls.invoice.hasError('required')) {
+          <mat-error>Choose the invoice this payment is for</mat-error>
+        } @else if (!loadingInvoices() && groups().length === 0) {
+          <mat-hint>Nothing is waiting to be paid.</mat-hint>
+        }
+      </mat-form-field>
+    }
+
+    <div class="grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Amount received ({{ data.currency }})</mat-label>
+        <input matInput type="number" formControlName="amount" min="0" step="0.01" inputmode="decimal" />
+        @if (balance() !== null) {
+          <mat-hint>Still owed: {{ money(balance() ?? 0) }}</mat-hint>
+        }
+        @if (form.controls.amount.hasError('overBalance')) {
+          <mat-error>It cannot be more than what is owed</mat-error>
+        } @else if (form.controls.amount.hasError('decimals')) {
+          <mat-error>Use at most 2 decimals</mat-error>
+        } @else if (form.controls.amount.invalid) {
+          <mat-error>Enter the amount received</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="full-balance">
+        <button mat-stroked-button type="button" (click)="payInFull()" [disabled]="balance() === null">
+          Pay the full balance
+        </button>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>How was it paid?</mat-label>
+        <mat-select formControlName="method">
+          @for (m of methods; track m.value) {
+            <mat-option [value]="m.value">{{ m.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Date received</mat-label>
+        <input matInput type="date" formControlName="paidAt" [max]="today" />
+        @if (form.controls.paidAt.hasError('future')) {
+          <mat-error>It cannot be a future date</mat-error>
+        } @else if (form.controls.paidAt.invalid) {
+          <mat-error>Enter the date</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>{{ referenceText() }}</mat-label>
+        <input matInput formControlName="reference" maxlength="100" autocomplete="off" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Notes (optional)</mat-label>
+        <textarea matInput formControlName="notes" rows="2" maxlength="500"></textarea>
+      </mat-form-field>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving() || loadingInvoices()">
+      @if (saving()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        Record payment
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

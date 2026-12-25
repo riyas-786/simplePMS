@@ -1,0 +1,46 @@
+<h2 mat-dialog-title>End this lease early?</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content>
+    <div class="warning">
+      <mat-icon>warning</mat-icon>
+      <span>
+        {{ data.lease.tenant.name }}'s lease for unit {{ data.lease.unit.unitNumber }} will end now and the unit becomes
+        vacant. Rent invoices that have not been paid and start after the end date are cancelled. This cannot be undone.
+      </span>
+    </div>
+
+    @if (error(); as message) {
+      <div class="alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Last day of the lease</mat-label>
+      <input matInput type="date" formControlName="terminationDate" [min]="startDate" />
+      @if (form.controls.terminationDate.hasError('beforeStart')) {
+        <mat-error>It cannot be before the lease started</mat-error>
+      } @else if (form.controls.terminationDate.hasError('required')) {
+        <mat-error>Enter a date</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Reason (optional)</mat-label>
+      <textarea matInput formControlName="reason" rows="3" maxlength="500"></textarea>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Keep the lease</button>
+    <button mat-flat-button type="submit" class="danger" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        End lease
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

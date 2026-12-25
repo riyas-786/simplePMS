@@ -1,0 +1,196 @@
+<header class="page-head">
+  <div>
+    <h1>Units</h1>
+    <p class="muted">Apartments, shops and offices you rent out.</p>
+  </div>
+  @if (canEdit()) {
+    <button mat-flat-button type="button" (click)="add()" [disabled]="!properties()?.length">
+      <mat-icon>add</mat-icon>
+      Add unit
+    </button>
+  }
+</header>
+
+@if (properties()?.length === 0) {
+  <div class="notice">
+    <mat-icon>info</mat-icon>
+    <span>Add a property first, then you can add units to it.</span>
+    <a mat-button routerLink="/properties">Go to Properties</a>
+  </div>
+}
+
+<section class="filters" aria-label="Filters">
+  <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+    <mat-label>Search unit number</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput [formControl]="search" placeholder="For example 12B" autocomplete="off" />
+    @if (search.value) {
+      <button mat-icon-button matSuffix type="button" aria-label="Clear search" (click)="search.setValue('')">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Property</mat-label>
+    <mat-select [value]="property()" (selectionChange)="onProperty($event.value)">
+      <mat-option value="">All properties</mat-option>
+      @for (p of properties() ?? []; track p.id) {
+        <mat-option [value]="p.id">{{ p.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Status</mat-label>
+    <mat-select [value]="status()" (selectionChange)="onStatus($event.value)">
+      <mat-option value="">All</mat-option>
+      @for (s of statuses; track s.value) {
+        <mat-option [value]="s.value">{{ s.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Bedrooms</mat-label>
+    <mat-select [value]="bedrooms()" (selectionChange)="onBedrooms($event.value)">
+      <mat-option value="">Any</mat-option>
+      @for (n of bedroomOptions; track n) {
+        <mat-option [value]="'' + n">{{ n === 0 ? 'Studio' : n }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</section>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (error(); as message) {
+  <div class="error-box" role="alert">
+    <mat-icon>error</mat-icon>
+    <span>{{ message }}</span>
+    <button mat-button type="button" (click)="reload()">Try again</button>
+  </div>
+}
+
+@if (rows().length > 0) {
+  <div class="table-wrap">
+    <table mat-table [dataSource]="rows()">
+      <ng-container matColumnDef="unit">
+        <th mat-header-cell *matHeaderCellDef>Unit</th>
+        <td mat-cell *matCellDef="let u">
+          <div class="name">{{ u.unitNumber }}</div>
+          <div class="sub">{{ u.property.name }}{{ u.property.address?.city ? ', ' + u.property.address?.city : '' }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="layout">
+        <th mat-header-cell *matHeaderCellDef>Layout</th>
+        <td mat-cell *matCellDef="let u">
+          <div>{{ layoutSummary(u) }}</div>
+          <div class="sub">{{ layoutDetails(u) }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="rent">
+        <th mat-header-cell *matHeaderCellDef>Rent</th>
+        <td mat-cell *matCellDef="let u">
+          <div>{{ money(u.rentAmount) }}</div>
+          <div class="sub">{{ perText(u.rentPeriod) }}</div>
+          @if (u.depositAmount > 0) {
+            <div class="sub">Deposit {{ money(u.depositAmount) }}</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Status</th>
+        <td mat-cell *matCellDef="let u">
+          <span class="badge" [class.occupied]="u.status === 'occupied'" [class.maintenance]="u.status === 'maintenance'">
+            {{ statusLabel(u.status) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-head"><span class="visually-hidden">Actions</span></th>
+        <td mat-cell *matCellDef="let u" class="actions">
+          <button
+            mat-icon-button
+            type="button"
+            [matMenuTriggerFor]="rowMenu"
+            [matMenuTriggerData]="{ unit: u }"
+            [attr.aria-label]="'Actions for unit ' + u.unitNumber"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 25, 50]"
+      (page)="onPage($event)"
+      showFirstLastButtons
+      aria-label="Choose a page of units"
+    />
+  </div>
+} @else if (!loading() && !error()) {
+  <div class="empty">
+    <mat-icon>meeting_room</mat-icon>
+    @if (hasFilters()) {
+      <h2>No units match</h2>
+      <p class="muted">Try a different search or filter.</p>
+      <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+    } @else {
+      <h2>No units yet</h2>
+      @if (canEdit() && properties()?.length) {
+        <p class="muted">Add the first unit to a property.</p>
+        <button mat-flat-button type="button" (click)="add()">
+          <mat-icon>add</mat-icon>
+          Add unit
+        </button>
+      }
+    }
+  </div>
+}
+
+<mat-menu #rowMenu="matMenu">
+  <ng-template matMenuContent let-unit="unit">
+    <a mat-menu-item routerLink="/leases" [queryParams]="{ unit: unit.id }">
+      <mat-icon>description</mat-icon>
+      <span>View leases</span>
+    </a>
+    @if (canEdit()) {
+      <button mat-menu-item type="button" (click)="edit(unit)">
+        <mat-icon>edit</mat-icon>
+        <span>Edit</span>
+      </button>
+      @if (unit.status === 'vacant') {
+        <button mat-menu-item type="button" (click)="setStatus(unit, 'maintenance')">
+          <mat-icon>build</mat-icon>
+          <span>Mark under maintenance</span>
+        </button>
+      }
+      @if (unit.status === 'maintenance') {
+        <button mat-menu-item type="button" (click)="setStatus(unit, 'vacant')">
+          <mat-icon>check_circle</mat-icon>
+          <span>Mark vacant</span>
+        </button>
+      }
+    }
+    @if (canDelete()) {
+      <button mat-menu-item type="button" (click)="remove(unit)">
+        <mat-icon>delete</mat-icon>
+        <span>Delete</span>
+      </button>
+    }
+  </ng-template>
+</mat-menu>

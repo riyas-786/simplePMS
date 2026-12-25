@@ -1,0 +1,177 @@
+<header class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    @if (data(); as d) {
+      <p class="muted">Updated {{ d.generatedAt | date: 'medium' }}</p>
+    }
+  </div>
+  <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()">
+    <mat-icon>refresh</mat-icon>
+    Refresh
+  </button>
+</header>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (error(); as message) {
+  <mat-card appearance="outlined" class="error-card">
+    <mat-card-content>
+      <mat-icon>error</mat-icon>
+      <span>{{ message }}</span>
+      <button mat-button type="button" (click)="load()">Try again</button>
+    </mat-card-content>
+  </mat-card>
+}
+
+@if (data(); as d) {
+  <section class="kpis" aria-label="Key figures">
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <span class="label">Occupancy</span>
+        <span class="value">{{ d.portfolio.occupancyRate }}%</span>
+        <span class="hint">{{ d.portfolio.units.occupied }} of {{ d.portfolio.units.total }} units occupied</span>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <span class="label">Monthly rent roll</span>
+        <span class="value">{{ money(d.rent.monthlyRentRoll) }}</span>
+        <span class="hint">{{ money(d.rent.vacantMonthlyRent) }} listed rent vacant</span>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <span class="label">Outstanding</span>
+        <span class="value">{{ money(d.receivables.outstanding) }}</span>
+        <span class="hint" [class.warn]="d.receivables.overdue > 0">
+          {{ money(d.receivables.overdue) }} overdue
+        </span>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <span class="label">Collected this month</span>
+        <span class="value">{{ money(d.collections.thisMonth) }}</span>
+        <span class="hint">{{ collectedChange() }}</span>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <span class="label">Rent due this month, paid</span>
+        <span class="value">{{ d.collections.rentDueThisMonth.rate ?? '–' }}{{ d.collections.rentDueThisMonth.rate === null ? '' : '%' }}</span>
+        <span class="hint">
+          {{ money(d.collections.rentDueThisMonth.collected) }} of {{ money(d.collections.rentDueThisMonth.billed) }}
+        </span>
+        <mat-progress-bar mode="determinate" [value]="d.collections.rentDueThisMonth.rate ?? 0" />
+      </mat-card-content>
+    </mat-card>
+  </section>
+
+  <section class="panels">
+    <mat-card appearance="outlined" class="wide">
+      <mat-card-header>
+        <mat-card-title>Needs attention</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @for (item of attention(); track item.text) {
+          <a class="attn" [class.warn]="item.tone === 'warn'" [routerLink]="item.link" [queryParams]="item.query">
+            <mat-icon>{{ item.icon }}</mat-icon>
+            <span class="text">{{ item.text }}</span>
+            @if (item.detail) {
+              <span class="detail">{{ item.detail }}</span>
+            }
+            <mat-icon class="chevron">chevron_right</mat-icon>
+          </a>
+        } @empty {
+          <p class="muted clear"><mat-icon>check_circle</mat-icon> All clear. Nothing needs attention right now.</p>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-header>
+        <mat-card-title>Units</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div
+          class="stack"
+          role="img"
+          [attr.aria-label]="d.portfolio.units.occupied + ' occupied, ' + d.portfolio.units.vacant + ' vacant, ' + d.portfolio.units.maintenance + ' under maintenance'"
+        >
+          <span class="seg occupied" [style.width.%]="share(d.portfolio.units.occupied, d.portfolio.units.total)"></span>
+          <span class="seg vacant" [style.width.%]="share(d.portfolio.units.vacant, d.portfolio.units.total)"></span>
+          <span class="seg maint" [style.width.%]="share(d.portfolio.units.maintenance, d.portfolio.units.total)"></span>
+        </div>
+        <ul class="legend">
+          <li><span class="dot occupied"></span> Occupied <strong>{{ d.portfolio.units.occupied }}</strong></li>
+          <li><span class="dot vacant"></span> Vacant <strong>{{ d.portfolio.units.vacant }}</strong></li>
+          <li><span class="dot maint"></span> Maintenance <strong>{{ d.portfolio.units.maintenance }}</strong></li>
+        </ul>
+        <p class="muted small">{{ d.portfolio.properties }} properties · {{ d.portfolio.tenants }} tenants</p>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-header>
+        <mat-card-title>Leases</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <dl class="stats">
+          <div><dt>Active</dt><dd>{{ d.leases.active }}</dd></div>
+          <div><dt>Ending in 30 days</dt><dd>{{ d.leases.expiringIn30Days }}</dd></div>
+          <div><dt>Ending in 60 days</dt><dd>{{ d.leases.expiringIn60Days }}</dd></div>
+          <div><dt>Ending in 90 days</dt><dd>{{ d.leases.expiringIn90Days }}</dd></div>
+        </dl>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-header>
+        <mat-card-title>Maintenance</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <dl class="stats">
+          <div><dt>Open</dt><dd>{{ d.maintenance.open }}</dd></div>
+          <div><dt>In progress</dt><dd>{{ d.maintenance.inProgress }}</dd></div>
+          <div><dt>Urgent</dt><dd [class.warn]="d.maintenance.urgent > 0">{{ d.maintenance.urgent }}</dd></div>
+          <div><dt>Unassigned</dt><dd>{{ d.maintenance.unassigned }}</dd></div>
+        </dl>
+      </mat-card-content>
+    </mat-card>
+  </section>
+
+  <mat-card appearance="outlined" class="chart-card">
+    <mat-card-header>
+      <mat-card-title>Billed and collected, last 12 months</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @if (bars(); as chartBars) {
+        <div class="chart" role="img" aria-label="Amount billed and collected for each of the last 12 months">
+          @for (bar of chartBars; track bar.month) {
+            <div class="col" [attr.title]="barTip(bar)">
+              <div class="bars">
+                <span class="bar billed" [style.height.%]="bar.billedPct"></span>
+                <span class="bar collected" [style.height.%]="bar.collectedPct"></span>
+              </div>
+              <span class="tick">{{ bar.label }}</span>
+            </div>
+          }
+        </div>
+        <ul class="legend inline">
+          <li><span class="dot billed"></span> Billed (due that month)</li>
+          <li><span class="dot collected"></span> Collected (received that month)</li>
+        </ul>
+      } @else if (incomeFailed()) {
+        <p class="muted">The chart couldn't be loaded. <button mat-button type="button" (click)="load()">Try again</button></p>
+      } @else {
+        <mat-progress-bar mode="indeterminate" />
+      }
+    </mat-card-content>
+  </mat-card>
+}

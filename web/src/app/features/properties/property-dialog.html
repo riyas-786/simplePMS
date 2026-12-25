@@ -1,0 +1,110 @@
+<h2 mat-dialog-title>{{ editing ? 'Edit property' : 'Add property' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content>
+    @if (error(); as message) {
+      <div class="alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <div class="grid">
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Name</mat-label>
+        <input matInput formControlName="name" maxlength="150" />
+        @if (form.controls.name.hasError('required')) {
+          <mat-error>Enter a name</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Type</mat-label>
+        <mat-select formControlName="type">
+          @for (t of types; track t.value) {
+            <mat-option [value]="t.value">{{ t.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      @if (isAdmin) {
+        <mat-form-field appearance="outline">
+          <mat-label>Manager</mat-label>
+          <mat-select formControlName="manager">
+            <mat-option value="">No manager</mat-option>
+            @for (m of managers(); track m.id) {
+              <mat-option [value]="m.id">{{ m.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Address line 1</mat-label>
+        <input matInput formControlName="line1" autocomplete="off" />
+        @if (form.controls.line1.hasError('required')) {
+          <mat-error>Enter the street address</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Address line 2 (optional)</mat-label>
+        <input matInput formControlName="line2" autocomplete="off" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>City</mat-label>
+        <input matInput formControlName="city" autocomplete="off" />
+        @if (form.controls.city.hasError('required')) {
+          <mat-error>Enter the city</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>State or region (optional)</mat-label>
+        <input matInput formControlName="state" autocomplete="off" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Country</mat-label>
+        <input matInput formControlName="country" autocomplete="off" />
+        @if (form.controls.country.hasError('required')) {
+          <mat-error>Enter the country</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Postal code (optional)</mat-label>
+        <input matInput formControlName="postalCode" autocomplete="off" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Amenities (optional)</mat-label>
+        <input matInput formControlName="amenities" autocomplete="off" />
+        <mat-hint>Separate with commas, for example: Parking, Gym, Pool</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Description (optional)</mat-label>
+        <textarea matInput formControlName="description" rows="3" maxlength="2000"></textarea>
+      </mat-form-field>
+
+      @if (editing) {
+        <mat-slide-toggle formControlName="isActive" class="full">
+          Active (switch off to hide it from new work without deleting it)
+        </mat-slide-toggle>
+      }
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        {{ editing ? 'Save changes' : 'Add property' }}
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

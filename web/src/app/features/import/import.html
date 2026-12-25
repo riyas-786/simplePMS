@@ -1,0 +1,186 @@
+<div class="page">
+  <h1>Import data</h1>
+  <p class="muted">
+    Bring in what you already have in Excel. Import in this order: properties, units, tenants, then leases. Nothing is
+    saved until the file passes the check and you press Import.
+  </p>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>1. What are you importing?</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <mat-button-toggle-group [value]="kind()" (change)="pickKind($event.value)" aria-label="What to import" [disabled]="busy() !== null">
+        @for (k of kinds; track k.kind) {
+          <mat-button-toggle [value]="k.kind">{{ k.step }}. {{ k.label }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+      <p class="muted">{{ blurb() }}</p>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>2. Fill in the template</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <p class="muted">
+        Download the template, open it in Excel, replace the example row with your rows, then save it as
+        <strong>CSV (Comma delimited)</strong>. Keep the column names in the first row. Dates can be written as
+        2026-03-31 or 31/03/2026 (day first).
+      </p>
+      <div>
+        <button mat-stroked-button type="button" (click)="downloadTemplate()" [disabled]="busy() !== null">
+          <mat-icon>download</mat-icon>
+          Download the {{ kind() }} template
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>3. Choose the file and check it</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <label class="pick">
+        <input type="file" accept=".csv,.txt,text/csv" (change)="onPick($event)" [disabled]="busy() !== null" />
+        <span class="mdc-button mat-mdc-button mat-mdc-outlined-button">
+          <mat-icon>upload_file</mat-icon>
+          Choose a CSV file
+        </span>
+      </label>
+      @if (fileName(); as name) {
+        <p class="muted">File: <strong>{{ name }}</strong></p>
+      }
+
+      @if (busy() === 'check') {
+        <mat-progress-bar mode="indeterminate" />
+      }
+
+      @if (problem(); as message) {
+        <div class="box bad" role="alert"><mat-icon>error</mat-icon><span>{{ message }}</span></div>
+      }
+
+      @if (report(); as r) {
+        <div class="box" [class.bad]="r.errors.length > 0" [class.good]="r.errors.length === 0 && r.willCreate > 0" role="status">
+          <mat-icon>{{ r.errors.length > 0 ? 'error' : 'check_circle' }}</mat-icon>
+          <span>{{ headline() }}</span>
+        </div>
+
+        @if (r.ignoredColumns.length > 0) {
+          <p class="muted">Columns that were not recognised and will be ignored: {{ r.ignoredColumns.join(', ') }}.</p>
+        }
+        @for (note of r.notes; track note) {
+          <p class="muted">{{ note }}</p>
+        }
+
+        @if (errorRows().length > 0) {
+          <h3>Fix these rows (row numbers are as in Excel)</h3>
+          <ul class="rows bad-list">
+            @for (e of errorRows(); track e.row) {
+              <li>
+                <strong>Row {{ e.row }}</strong>
+                <ul>
+                  @for (m of e.messages; track m) {
+                    <li>{{ m }}</li>
+                  }
+                </ul>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (skippedRows().length > 0) {
+          <h3>Skipped, already in simplePMS</h3>
+          <ul class="rows">
+            @for (s of skippedRows().slice(0, 10); track s.row) {
+              <li><strong>Row {{ s.row }}</strong>: {{ s.messages[0] }}</li>
+            }
+            @if (skippedRows().length > 10) {
+              <li class="muted">and {{ skippedRows().length - 10 }} more</li>
+            }
+          </ul>
+        }
+
+        @if (r.willCreate > 0 && r.preview.length > 0) {
+          <h3>The first rows, as simplePMS read them</h3>
+          <div class="table-wrap">
+            <table class="preview">
+              <thead>
+                <tr>
+                  <th>Row</th>
+                  @for (c of previewColumns(); track c) {
+                    <th>{{ c }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of r.preview; track p['row']) {
+                  <tr>
+                    <td>{{ p['row'] }}</td>
+                    @for (c of previewColumns(); track c) {
+                      <td>{{ p[c] }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <div class="actions">
+          <button mat-flat-button type="button" (click)="doImport()" [disabled]="!ready() || busy() !== null">
+            Import {{ r.willCreate }} {{ r.willCreate === 1 ? 'row' : 'rows' }}
+          </button>
+          @if (r.errors.length > 0) {
+            <button mat-stroked-button type="button" (click)="check()" [disabled]="busy() !== null">Check again</button>
+            <span class="muted">After fixing the file, choose it again.</span>
+          }
+        </div>
+        @if (busy() === 'import') {
+          <mat-progress-bar mode="indeterminate" />
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>Check my data</mat-card-title>
+      <mat-card-subtitle>Looks through everything in simplePMS for things that do not add up</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div>
+        <button mat-stroked-button type="button" (click)="runHealth()" [disabled]="healthBusy()">
+          <mat-icon>fact_check</mat-icon>
+          Check my data
+        </button>
+      </div>
+      @if (healthBusy()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @if (healthError(); as message) {
+        <div class="box bad" role="alert"><mat-icon>error</mat-icon><span>{{ message }}</span></div>
+      }
+      @if (health(); as h) {
+        <p class="muted">{{ h.counts.units }} units, {{ h.counts.tenants }} tenants, {{ h.counts.activeLeases }} active leases.</p>
+        @if (h.issues.length === 0) {
+          <div class="box good" role="status"><mat-icon>check_circle</mat-icon><span>No problems found.</span></div>
+        } @else {
+          <ul class="issues">
+            @for (i of h.issues; track i.title) {
+              <li [class]="i.level">
+                <mat-icon>{{ levelIcon(i.level) }}</mat-icon>
+                <div>
+                  <strong>{{ i.count }} · {{ i.title }}</strong>
+                  <div class="muted">{{ i.hint }}</div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+</div>

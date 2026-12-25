@@ -1,0 +1,148 @@
+<h2 mat-dialog-title>{{ editing ? (limited ? 'Edit lease details' : 'Edit draft lease') : 'New lease' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content>
+    @if (limited) {
+      <div class="note">
+        <mat-icon>info</mat-icon>
+        <span>
+          This lease is {{ status }}.
+          @if (status === 'active') {
+            Only the due day and the notes can be changed here. To change the rent or the end date, renew the lease.
+          } @else {
+            Only the notes can be changed.
+          }
+        </span>
+      </div>
+    }
+
+    @if (error(); as message) {
+      <div class="alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    @if (loadingOptions()) {
+      <div class="loading"><mat-spinner diameter="20" /> Loading units and tenants...</div>
+    }
+
+    <div class="grid">
+      @if (editing) {
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Unit</mat-label>
+          <input matInput [value]="unitLabel" disabled />
+        </mat-form-field>
+      } @else {
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Unit</mat-label>
+          <mat-select formControlName="unit" (selectionChange)="onUnitChange($event.value)">
+            @for (group of unitGroups(); track group.name) {
+              <mat-optgroup [label]="group.name">
+                @for (u of group.units; track u.id) {
+                  <mat-option [value]="u.id">{{ unitText(u) }}</mat-option>
+                }
+              </mat-optgroup>
+            }
+          </mat-select>
+          @if (form.controls.unit.hasError('required')) {
+            <mat-error>Choose the unit being rented</mat-error>
+          } @else {
+            <mat-hint>A lease can only be activated once its unit is vacant.</mat-hint>
+          }
+        </mat-form-field>
+      }
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Tenant</mat-label>
+        <mat-select formControlName="tenant">
+          @for (t of tenants(); track t.id) {
+            <mat-option [value]="t.id">{{ t.name }}{{ t.phone ? ' · ' + t.phone : '' }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.tenant.hasError('required')) {
+          <mat-error>Choose the tenant</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Start date</mat-label>
+        <input matInput type="date" formControlName="startDate" />
+        @if (form.controls.startDate.hasError('required')) {
+          <mat-error>Enter the start date</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>End date</mat-label>
+        <input matInput type="date" formControlName="endDate" />
+        @if (form.controls.endDate.hasError('endBeforeStart')) {
+          <mat-error>The end date must be after the start date</mat-error>
+        } @else if (form.controls.endDate.hasError('required')) {
+          <mat-error>Enter the end date</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Rent ({{ data.currency }})</mat-label>
+        <input matInput type="number" formControlName="rentAmount" min="0" step="0.01" inputmode="decimal" />
+        <mat-hint>Filled in from the unit; you can change it</mat-hint>
+        @if (form.controls.rentAmount.invalid) {
+          <mat-error>Enter 0 or more</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>The rent is</mat-label>
+        <mat-select formControlName="rentPeriod">
+          @for (p of rentPeriods; track p.value) {
+            <mat-option [value]="p.value">{{ p.label }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>A day, a month or a year</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Deposit ({{ data.currency }})</mat-label>
+        <input matInput type="number" formControlName="depositAmount" min="0" step="0.01" inputmode="decimal" />
+        @if (form.controls.depositAmount.invalid) {
+          <mat-error>Enter 0 or more</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Invoice</mat-label>
+        <mat-select formControlName="paymentFrequency">
+          @for (f of frequencies; track f.value) {
+            <mat-option [value]="f.value">{{ f.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Rent due on day</mat-label>
+        <input matInput type="number" formControlName="dueDay" min="1" max="28" step="1" inputmode="numeric" />
+        <mat-hint>Day of the month, 1 to 28</mat-hint>
+        @if (form.controls.dueDay.invalid) {
+          <mat-error>Enter a whole number from 1 to 28</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Notes (optional)</mat-label>
+        <textarea matInput formControlName="notes" rows="3" maxlength="2000"></textarea>
+      </mat-form-field>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving() || loadingOptions()">
+      @if (saving()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        {{ editing ? 'Save changes' : 'Create draft lease' }}
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

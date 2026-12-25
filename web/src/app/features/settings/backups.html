@@ -1,0 +1,68 @@
+<mat-card appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>Backups</mat-card-title>
+    <mat-card-subtitle>A saved copy of all your data, photos and documents</mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    <p class="muted">
+      A backup is made automatically every night at 02:30 (the newest {{ keep() }} are kept). You can also make one
+      now, for example before an update. A copy on this computer does not help if the computer breaks:
+      <strong>download a backup now and then and keep it on a USB drive or a cloud drive.</strong>
+    </p>
+
+    @if (stale()) {
+      <div class="warn" role="status">
+        <mat-icon>warning</mat-icon>
+        <span>There is no backup from the last 3 days. Press "Back up now".</span>
+      </div>
+    }
+
+    @if (error(); as message) {
+      <div class="error-box" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+        <button mat-button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+
+    <div class="toolbar">
+      <button mat-flat-button type="button" (click)="backUp()" [disabled]="making()">
+        @if (making()) {
+          <mat-spinner diameter="20" />
+        } @else {
+          <ng-container><mat-icon>backup</mat-icon> Back up now</ng-container>
+        }
+      </button>
+    </div>
+
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" />
+    } @else if (items().length === 0 && !error()) {
+      <p class="muted">No backups yet.</p>
+    } @else {
+      <ul class="list">
+        @for (b of items(); track b.name) {
+          <li>
+            <div class="info">
+              <strong>{{ formatWhen(b.createdAt) }}</strong>
+              <span class="tag">{{ kindLabel(b.kind) }}</span>
+              <div class="muted">{{ contents(b) }} · {{ formatSize(b.size) }}</div>
+            </div>
+            <button mat-stroked-button type="button" (click)="download(b)" [disabled]="busyName() === b.name">
+              <mat-icon>download</mat-icon>
+              Download
+            </button>
+            <button mat-icon-button type="button" (click)="remove(b)" [disabled]="busyName() === b.name" [attr.aria-label]="'Delete the backup from ' + formatWhen(b.createdAt)">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    <p class="muted small">
+      Saved in <code>{{ folder() }}</code>. To put a backup back, close simplePMS and double-click
+      <strong>restore-backup.bat</strong>. A downloaded zip can be unzipped into that folder first.
+    </p>
+  </mat-card-content>
+</mat-card>

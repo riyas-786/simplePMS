@@ -1,0 +1,422 @@
+<header class="page-head">
+  <div>
+    <h1>Reports</h1>
+    <p class="muted">How full your buildings are, who owes what, what came in, and how repairs are going.</p>
+  </div>
+</header>
+
+<mat-tab-group animationDuration="0ms" (selectedIndexChange)="show($event)" class="tabs">
+  <!-- ============ Occupancy ============ -->
+  <mat-tab label="Occupancy">
+    <ng-template matTabContent>
+      <div class="toolbar">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Property</mat-label>
+          <mat-select [value]="occupancyProperty()" (selectionChange)="set('occupancyProperty', $event.value, 'occupancy')">
+            <mat-option value="">All properties</mat-option>
+            @for (p of properties(); track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      @if (occupancy.loading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @if (occupancy.error(); as message) {
+        <div class="error-box" role="alert">
+          <mat-icon>error</mat-icon><span>{{ message }}</span>
+          <button mat-button type="button" (click)="reload('occupancy')">Try again</button>
+        </div>
+      }
+
+      @if (occupancy.data(); as o) {
+        <div class="tiles">
+          <div class="tile"><span class="label">Occupied</span><strong>{{ o.totals.occupied }} of {{ o.totals.total }}</strong><span class="sub">{{ o.totals.occupancyRate }}% of all units</span></div>
+          <div class="tile"><span class="label">Vacant</span><strong>{{ o.totals.vacant }}</strong><span class="sub">{{ o.totals.maintenance }} under maintenance</span></div>
+          <div class="tile"><span class="label">Rent if all were let</span><strong>{{ money(o.totals.potentialRent) }}</strong><span class="sub">per month</span></div>
+          <div class="tile" [class.warn]="o.totals.vacantRent > 0"><span class="label">Rent lost to vacancy</span><strong>{{ money(o.totals.vacantRent) }}</strong><span class="sub">per month</span></div>
+        </div>
+
+        @if (o.properties.length === 0) {
+          <p class="empty">There are no units to report on yet.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th>Property</th>
+                  <th class="num">Units</th>
+                  <th class="num">Occupied</th>
+                  <th class="num">Vacant</th>
+                  <th class="num">Maintenance</th>
+                  <th class="wide">Occupancy</th>
+                  <th class="num">Rent lost</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of o.properties; track p.propertyId) {
+                  <tr>
+                    <td>{{ p.property }}</td>
+                    <td class="num">{{ p.total }}</td>
+                    <td class="num">{{ p.occupied }}</td>
+                    <td class="num">{{ p.vacant }}</td>
+                    <td class="num">{{ p.maintenance }}</td>
+                    <td class="wide">
+                      <div class="bar-cell"><div class="bar"><span [style.width.%]="p.occupancyRate"></span></div>{{ p.occupancyRate }}%</div>
+                    </td>
+                    <td class="num">{{ money(p.vacantRent) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </ng-template>
+  </mat-tab>
+
+  <!-- ============ Rent roll ============ -->
+  <mat-tab label="Rent roll">
+    <ng-template matTabContent>
+      <div class="toolbar">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Property</mat-label>
+          <mat-select [value]="rentRollProperty()" (selectionChange)="set('rentRollProperty', $event.value, 'rentRoll')">
+            <mat-option value="">All properties</mat-option>
+            @for (p of properties(); track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <span class="spacer"></span>
+        <button mat-stroked-button type="button" (click)="download('rent-roll')" [disabled]="downloading() !== null">
+          <mat-icon>download</mat-icon>
+          Download for Excel
+        </button>
+      </div>
+
+      @if (rentRoll.loading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @if (rentRoll.error(); as message) {
+        <div class="error-box" role="alert">
+          <mat-icon>error</mat-icon><span>{{ message }}</span>
+          <button mat-button type="button" (click)="reload('rentRoll')">Try again</button>
+        </div>
+      }
+
+      @if (rentRoll.data(); as r) {
+        <div class="tiles">
+          <div class="tile"><span class="label">Active leases</span><strong>{{ r.totals.leases }}</strong><span class="sub">as of {{ formatDate(r.asOf) }}</span></div>
+          <div class="tile"><span class="label">Monthly rent</span><strong>{{ money(r.totals.monthlyRent) }}</strong></div>
+          <div class="tile"><span class="label">Deposits held</span><strong>{{ money(r.totals.deposits) }}</strong></div>
+          <div class="tile" [class.warn]="r.totals.outstanding > 0"><span class="label">Unpaid right now</span><strong>{{ money(r.totals.outstanding) }}</strong></div>
+        </div>
+
+        @if (r.rows.length === 0) {
+          <p class="empty">There are no active leases.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th>Property</th>
+                  <th>Unit</th>
+                  <th>Tenant</th>
+                  <th>Lease</th>
+                  <th>Billed</th>
+                  <th class="num">Rent</th>
+                  <th class="num">Deposit</th>
+                  <th class="num">Unpaid</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of r.rows; track row.leaseId) {
+                  <tr>
+                    <td>{{ row.property }}</td>
+                    <td>{{ row.unit }}</td>
+                    <td>{{ row.tenant }}</td>
+                    <td>{{ formatDate(row.startDate) }} to {{ formatDate(row.endDate) }}</td>
+                    <td>{{ frequencyLabel($any(row.paymentFrequency)) }}</td>
+                    <td class="num">
+                      {{ money(row.monthlyRent) }}
+                      @if (row.rentPeriod && row.rentPeriod !== 'monthly' && row.rentAmount !== undefined) {
+                        <div class="sub">{{ money(row.rentAmount) }} {{ perText(row.rentPeriod) }}</div>
+                      }
+                    </td>
+                    <td class="num">{{ money(row.deposit) }}</td>
+                    <td class="num" [class.bad]="row.outstanding > 0">{{ money(row.outstanding) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </ng-template>
+  </mat-tab>
+
+  <!-- ============ Income ============ -->
+  <mat-tab label="Income">
+    <ng-template matTabContent>
+      <div class="toolbar">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>From</mat-label>
+          <input matInput type="date" [value]="incomeFrom()" (change)="set('incomeFrom', $any($event.target).value, 'income')" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>To</mat-label>
+          <input matInput type="date" [value]="incomeTo()" (change)="set('incomeTo', $any($event.target).value, 'income')" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Show</mat-label>
+          <mat-select [value]="incomeGroup()" (selectionChange)="setGroup($event.value)">
+            @for (g of groups; track g.value) {
+              <mat-option [value]="g.value">{{ g.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <span class="spacer"></span>
+        <button mat-stroked-button type="button" (click)="download('income')" [disabled]="downloading() !== null || !incomeRangeOk()">
+          <mat-icon>download</mat-icon>
+          Download for Excel
+        </button>
+      </div>
+      @if (!incomeRangeOk()) {
+        <p class="problem">The end date cannot be before the start date.</p>
+      } @else if (!incomeFrom() && !incomeTo()) {
+        <p class="hint">Showing the last 12 months. Choose dates to see another period.</p>
+      }
+
+      @if (income.loading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @if (income.error(); as message) {
+        <div class="error-box" role="alert">
+          <mat-icon>error</mat-icon><span>{{ message }}</span>
+          <button mat-button type="button" (click)="reload('income')">Try again</button>
+        </div>
+      }
+
+      @if (income.data(); as i) {
+        <div class="tiles">
+          <div class="tile"><span class="label">Collected</span><strong>{{ money(i.totals.collected) }}</strong><span class="sub">{{ i.totals.payments }} payments, {{ formatDate(i.from) }} to {{ formatDate(i.to) }}</span></div>
+          @if (i.totals.billed !== undefined) {
+            <div class="tile"><span class="label">Billed (due in period)</span><strong>{{ money(i.totals.billed) }}</strong></div>
+            <div class="tile"><span class="label">Of that, already paid</span><strong>{{ money(i.totals.billedCollected ?? 0) }}</strong></div>
+          }
+        </div>
+
+        @if (i.rows.length === 0) {
+          <p class="empty">No payments in this period.</p>
+        } @else if (i.groupBy === 'month') {
+          <div class="table-wrap">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th class="wide">Collected and billed</th>
+                  <th class="num">Collected</th>
+                  <th class="num">Payments</th>
+                  <th class="num">Billed</th>
+                  <th class="num">Paid on time share</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of i.rows; track row.month) {
+                  <tr>
+                    <td>{{ monthLabel(row.month ?? '') }}</td>
+                    <td class="wide">
+                      <div class="bar tall"><span [style.width.%]="bar(row.collected, incomeMax())"></span></div>
+                      <div class="bar tall billed"><span [style.width.%]="bar(row.billed ?? 0, incomeMax())"></span></div>
+                    </td>
+                    <td class="num">{{ money(row.collected) }}</td>
+                    <td class="num">{{ row.payments }}</td>
+                    <td class="num">{{ money(row.billed ?? 0) }}</td>
+                    <td class="num">{{ rateText(row.collectionRate) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint"><span class="key collected"></span> Collected (money received that month) <span class="key billed"></span> Billed (invoices due that month)</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th>{{ i.groupBy === 'property' ? 'Property' : 'Payment method' }}</th>
+                  <th class="wide">Collected</th>
+                  <th class="num">Amount</th>
+                  <th class="num">Payments</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of i.rows; track $index) {
+                  <tr>
+                    <td>{{ i.groupBy === 'property' ? row.property : methodLabel($any(row.method)) }}</td>
+                    <td class="wide"><div class="bar tall"><span [style.width.%]="bar(row.collected, groupMax())"></span></div></td>
+                    <td class="num">{{ money(row.collected) }}</td>
+                    <td class="num">{{ row.payments }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </ng-template>
+  </mat-tab>
+
+  <!-- ============ Overdue rent ============ -->
+  <mat-tab label="Overdue rent">
+    <ng-template matTabContent>
+      <div class="toolbar">
+        <span class="spacer"></span>
+        <button mat-stroked-button type="button" (click)="download('aging')" [disabled]="downloading() !== null">
+          <mat-icon>download</mat-icon>
+          Download for Excel
+        </button>
+      </div>
+
+      @if (aging.loading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @if (aging.error(); as message) {
+        <div class="error-box" role="alert">
+          <mat-icon>error</mat-icon><span>{{ message }}</span>
+          <button mat-button type="button" (click)="reload('aging')">Try again</button>
+        </div>
+      }
+
+      @if (aging.data(); as a) {
+        <div class="tiles">
+          <div class="tile"><span class="label">Unpaid in total</span><strong>{{ money(a.total) }}</strong><span class="sub">{{ a.count }} invoices, as of {{ formatDate(a.asOf) }}</span></div>
+          <div class="tile" [class.warn]="a.overdueTotal > 0"><span class="label">Already overdue</span><strong>{{ money(a.overdueTotal) }}</strong></div>
+        </div>
+
+        @if (a.count === 0) {
+          <p class="empty">Nothing is unpaid. 🎉</p>
+        } @else {
+          <h2>How old is the debt?</h2>
+          <div class="table-wrap">
+            <table class="data">
+              <thead>
+                <tr><th>Age</th><th class="wide">Share</th><th class="num">Invoices</th><th class="num">Amount</th></tr>
+              </thead>
+              <tbody>
+                @for (b of a.buckets; track b.key) {
+                  <tr>
+                    <td>{{ b.label }}</td>
+                    <td class="wide"><div class="bar tall" [class.late]="b.key !== 'current'"><span [style.width.%]="bar(b.amount, a.total)"></span></div></td>
+                    <td class="num">{{ b.count }}</td>
+                    <td class="num">{{ money(b.amount) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <h2>Who owes the most</h2>
+          <div class="table-wrap">
+            <table class="data">
+              <thead>
+                <tr><th>Tenant</th><th class="num">Invoices</th><th class="num">Oldest overdue</th><th class="num">Owes</th></tr>
+              </thead>
+              <tbody>
+                @for (t of a.tenants; track t.tenantId) {
+                  <tr>
+                    <td>{{ t.name }}</td>
+                    <td class="num">{{ t.invoices }}</td>
+                    <td class="num">{{ t.oldestDaysOverdue > 0 ? t.oldestDaysOverdue + ' days' : 'Not yet due' }}</td>
+                    <td class="num">{{ money(t.total) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">The download lists every unpaid invoice, one per line.</p>
+        }
+      }
+    </ng-template>
+  </mat-tab>
+
+  <!-- ============ Maintenance ============ -->
+  <mat-tab label="Maintenance">
+    <ng-template matTabContent>
+      <div class="toolbar">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>From</mat-label>
+          <input matInput type="date" [value]="maintenanceFrom()" (change)="set('maintenanceFrom', $any($event.target).value, 'maintenance')" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>To</mat-label>
+          <input matInput type="date" [value]="maintenanceTo()" (change)="set('maintenanceTo', $any($event.target).value, 'maintenance')" />
+        </mat-form-field>
+      </div>
+      @if (!maintenanceRangeOk()) {
+        <p class="problem">The end date cannot be before the start date.</p>
+      } @else if (!maintenanceFrom() && !maintenanceTo()) {
+        <p class="hint">Showing the last 90 days. Choose dates to see another period.</p>
+      }
+
+      @if (maintenance.loading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @if (maintenance.error(); as message) {
+        <div class="error-box" role="alert">
+          <mat-icon>error</mat-icon><span>{{ message }}</span>
+          <button mat-button type="button" (click)="reload('maintenance')">Try again</button>
+        </div>
+      }
+
+      @if (maintenance.data(); as m) {
+        <div class="tiles">
+          <div class="tile"><span class="label">Requests received</span><strong>{{ m.created }}</strong><span class="sub">{{ formatDate(m.from) }} to {{ formatDate(m.to) }}</span></div>
+          <div class="tile"><span class="label">Fixed</span><strong>{{ m.resolved.count }}</strong><span class="sub">{{ resolutionText(m.resolved.avgResolutionDays) }}</span></div>
+          <div class="tile" [class.warn]="m.backlog.openOlderThan7Days > 0"><span class="label">Still open now</span><strong>{{ m.backlog.openNow }}</strong><span class="sub">{{ m.backlog.openOlderThan7Days }} open for more than a week</span></div>
+          <div class="tile"><span class="label">Repair cost</span><strong>{{ money(m.resolved.actualCost) }}</strong><span class="sub">{{ money(m.resolved.chargedToTenants) }} charged to tenants</span></div>
+        </div>
+
+        @if (m.created === 0) {
+          <p class="empty">No requests were received in this period.</p>
+        } @else {
+          <div class="three">
+            <div>
+              <h2>By stage</h2>
+              <table class="data small">
+                <tbody>
+                  @for (r of maintenanceStatus(); track r.key) {
+                    <tr><td>{{ r.label }}</td><td class="wide"><div class="bar"><span [style.width.%]="bar(r.count, m.created)"></span></div></td><td class="num">{{ r.count }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <h2>By kind of work</h2>
+              <table class="data small">
+                <tbody>
+                  @for (r of maintenanceCategory(); track r.key) {
+                    <tr><td>{{ r.label }}</td><td class="wide"><div class="bar"><span [style.width.%]="bar(r.count, m.created)"></span></div></td><td class="num">{{ r.count }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <h2>By urgency</h2>
+              <table class="data small">
+                <tbody>
+                  @for (r of maintenancePriority(); track r.key) {
+                    <tr><td>{{ r.label }}</td><td class="wide"><div class="bar" [class.late]="r.key === 'urgent' || r.key === 'high'"><span [style.width.%]="bar(r.count, m.created)"></span></div></td><td class="num">{{ r.count }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      }
+    </ng-template>
+  </mat-tab>
+</mat-tab-group>

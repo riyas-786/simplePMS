@@ -1,0 +1,218 @@
+<header class="page-head">
+  <div>
+    <h1>Leases</h1>
+    <p class="muted">Who rents what, for how long, and at what rent.</p>
+  </div>
+  @if (canEdit()) {
+    <button mat-flat-button type="button" (click)="add()">
+      <mat-icon>add</mat-icon>
+      New lease
+    </button>
+  }
+</header>
+
+<section class="filters" aria-label="Filters">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Status</mat-label>
+    <mat-select [value]="status()" [disabled]="expiring() !== ''" (selectionChange)="onStatus($event.value)">
+      <mat-option value="">All</mat-option>
+      @for (s of statuses; track s.value) {
+        <mat-option [value]="s.value">{{ s.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Ending soon</mat-label>
+    <mat-select [value]="expiring()" (selectionChange)="onExpiring($event.value)">
+      <mat-option value="">Any time</mat-option>
+      <mat-option value="30">Within 30 days</mat-option>
+      <mat-option value="60">Within 60 days</mat-option>
+      <mat-option value="90">Within 90 days</mat-option>
+    </mat-select>
+  </mat-form-field>
+
+  @if (tenant()) {
+    <span class="chip">
+      Tenant: {{ tenantName() }}
+      <button type="button" mat-icon-button aria-label="Show leases for all tenants" (click)="clearTenant()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </span>
+  }
+  @if (unit()) {
+    <span class="chip">
+      Showing {{ unitName() }}
+      <button type="button" mat-icon-button aria-label="Show leases for all units" (click)="clearUnit()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </span>
+  }
+</section>
+
+@if (expiring() !== '') {
+  <p class="hint">Showing active leases that end within {{ expiring() }} days.</p>
+}
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (error(); as message) {
+  <div class="error-box" role="alert">
+    <mat-icon>error</mat-icon>
+    <span>{{ message }}</span>
+    <button mat-button type="button" (click)="reload()">Try again</button>
+  </div>
+}
+
+@if (rows().length > 0) {
+  <div class="table-wrap">
+    <table mat-table [dataSource]="rows()">
+      <ng-container matColumnDef="unit">
+        <th mat-header-cell *matHeaderCellDef>Unit</th>
+        <td mat-cell *matCellDef="let l">
+          <div class="name">{{ l.unit.unitNumber }}</div>
+          <div class="sub">{{ l.unit.property?.name }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="tenant">
+        <th mat-header-cell *matHeaderCellDef>Tenant</th>
+        <td mat-cell *matCellDef="let l">
+          <div>{{ l.tenant.name }}</div>
+          <div class="sub">{{ l.tenant.phone }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="period">
+        <th mat-header-cell *matHeaderCellDef>Period</th>
+        <td mat-cell *matCellDef="let l">
+          <div>{{ periodLabel(l) }}</div>
+          @if (endHint(l)) {
+            <div class="sub" [class.soon]="endingSoon(l)">{{ endHint(l) }}</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="rent">
+        <th mat-header-cell *matHeaderCellDef>Rent</th>
+        <td mat-cell *matCellDef="let l">
+          <div>{{ money(l.rentAmount) }}</div>
+          <div class="sub">{{ perText(l.rentPeriod) }} · billed {{ frequencyLabel(l.paymentFrequency).toLowerCase() }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Status</th>
+        <td mat-cell *matCellDef="let l">
+          <span
+            class="badge"
+            [class.active]="l.status === 'active'"
+            [class.ended]="l.status === 'expired'"
+            [class.terminated]="l.status === 'terminated'"
+          >
+            {{ statusLabel(l.status) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-head"><span class="visually-hidden">Actions</span></th>
+        <td mat-cell *matCellDef="let l" class="actions">
+          <button
+            mat-icon-button
+            type="button"
+            [matMenuTriggerFor]="rowMenu"
+            [matMenuTriggerData]="{ lease: l }"
+            [attr.aria-label]="'Actions for the lease of ' + l.tenant.name"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 25, 50]"
+      (page)="onPage($event)"
+      showFirstLastButtons
+      aria-label="Choose a page of leases"
+    />
+  </div>
+} @else if (!loading() && !error()) {
+  <div class="empty">
+    <mat-icon>description</mat-icon>
+    @if (hasFilters()) {
+      <h2>No leases match</h2>
+      <p class="muted">Try a different filter.</p>
+      <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+    } @else {
+      <h2>No leases yet</h2>
+      @if (canEdit()) {
+        <p class="muted">Create a lease for a tenant and a unit. It stays a draft until the tenant moves in.</p>
+        <button mat-flat-button type="button" (click)="add()">
+          <mat-icon>add</mat-icon>
+          New lease
+        </button>
+      }
+    }
+  </div>
+}
+
+<mat-menu #rowMenu="matMenu">
+  <ng-template matMenuContent let-lease="lease">
+    <button mat-menu-item type="button" (click)="details(lease)">
+      <mat-icon>visibility</mat-icon>
+      <span>Details</span>
+    </button>
+    @if (lease.status !== 'draft') {
+      <a mat-menu-item routerLink="/invoices" [queryParams]="{ lease: lease.id }">
+        <mat-icon>receipt_long</mat-icon>
+        <span>View invoices</span>
+      </a>
+    }
+    @if (canEdit()) {
+      @if (lease.status === 'draft') {
+        <button mat-menu-item type="button" (click)="activate(lease)">
+          <mat-icon>login</mat-icon>
+          <span>Activate (tenant moves in)</span>
+        </button>
+        <button mat-menu-item type="button" (click)="edit(lease)">
+          <mat-icon>edit</mat-icon>
+          <span>Edit</span>
+        </button>
+        <button mat-menu-item type="button" (click)="remove(lease)">
+          <mat-icon>delete</mat-icon>
+          <span>Delete draft</span>
+        </button>
+      }
+      @if (lease.status === 'active') {
+        <button mat-menu-item type="button" (click)="renew(lease)">
+          <mat-icon>autorenew</mat-icon>
+          <span>Renew</span>
+        </button>
+        <button mat-menu-item type="button" (click)="edit(lease)">
+          <mat-icon>edit</mat-icon>
+          <span>Edit due day and notes</span>
+        </button>
+        <button mat-menu-item type="button" (click)="terminate(lease)">
+          <mat-icon>event_busy</mat-icon>
+          <span>End early</span>
+        </button>
+      }
+      @if (lease.status === 'expired' || lease.status === 'terminated') {
+        <button mat-menu-item type="button" (click)="edit(lease)">
+          <mat-icon>edit</mat-icon>
+          <span>Edit notes</span>
+        </button>
+      }
+    }
+  </ng-template>
+</mat-menu>

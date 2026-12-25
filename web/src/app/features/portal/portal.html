@@ -1,0 +1,167 @@
+<header class="page-head">
+  <div>
+    <h1>Welcome{{ name() ? ', ' + name() : '' }}</h1>
+    <p class="muted">
+      @if (company()) {
+        {{ company() }} ·
+      }
+      Your home, your bills and your requests.
+    </p>
+  </div>
+  @if (active().length > 0) {
+    <button mat-flat-button type="button" (click)="newRequest()">
+      <mat-icon>build</mat-icon>
+      Report a problem
+    </button>
+  }
+</header>
+
+@if (loading() > 0) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (errors()['leases'] || errors()['invoices'] || errors()['payments'] || errors()['requests']) {
+  <div class="error-box" role="alert">
+    <mat-icon>error</mat-icon>
+    <span>Some of your information could not be loaded. {{ errors()['leases'] || errors()['invoices'] || errors()['payments'] || errors()['requests'] }}</span>
+    <button mat-button type="button" (click)="loadAll()">Try again</button>
+  </div>
+}
+
+<section class="cards" aria-label="Summary">
+  <mat-card appearance="outlined" [class.alert-card]="balance().overdueCount > 0">
+    <mat-card-header><mat-card-title>To pay</mat-card-title></mat-card-header>
+    <mat-card-content>
+      <div class="big">{{ money(balance().due) }}</div>
+      @if (balance().overdueCount > 0) {
+        <div class="warn">{{ money(balance().overdue) }} is overdue</div>
+      } @else if (balance().next; as n) {
+        <div class="sub">Next bill {{ dueText(n.dueDate) }}</div>
+      } @else {
+        <div class="sub">Nothing to pay. Thank you!</div>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header><mat-card-title>Your home</mat-card-title></mat-card-header>
+    <mat-card-content>
+      @if (active().length === 0) {
+        <div class="sub">No active lease at the moment.</div>
+      }
+      @for (l of active(); track l.id) {
+        <div class="big small">{{ homeName(l) }}</div>
+        <div class="sub">{{ money(l.rentAmount) }} {{ perText(l.rentPeriod) }} · {{ leaseEndText(l) }}</div>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header><mat-card-title>Repair requests</mat-card-title></mat-card-header>
+    <mat-card-content>
+      <div class="big">{{ openRequests() }}</div>
+      <div class="sub">{{ openRequests() === 1 ? 'request is' : 'requests are' }} still open</div>
+    </mat-card-content>
+  </mat-card>
+</section>
+
+<mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" class="tabs">
+  <mat-tab label="Bills">
+    @if (invoices().length === 0) {
+      <p class="empty">{{ loading() > 0 ? 'Loading...' : 'You have no bills yet.' }}</p>
+    } @else {
+      <ul class="list">
+        @for (i of invoices(); track i.id) {
+          <li>
+            <button type="button" class="row" (click)="openInvoice(i)">
+              <span class="main">
+                <strong>{{ invoiceTitle(i) }}</strong>
+                <span class="sub">{{ i.invoiceNumber }} · due {{ formatDate(i.dueDate) }}</span>
+              </span>
+              <span class="side">
+                <strong>{{ money(i.status === 'paid' ? i.total : i.balance) }}</strong>
+                <span class="badge" [class.late]="i.isOverdue" [class.done]="i.status === 'paid'">
+                  {{ i.isOverdue ? 'Overdue' : invoiceStatusLabel(i.status) }}
+                </span>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="hint">To pay, give the payment to the office. They will record it and you will see it here.</p>
+    }
+  </mat-tab>
+
+  <mat-tab label="Payments">
+    @if (payments().length === 0) {
+      <p class="empty">{{ loading() > 0 ? 'Loading...' : 'No payments yet.' }}</p>
+    } @else {
+      <ul class="list">
+        @for (p of payments(); track p.id) {
+          <li>
+            <button type="button" class="row" (click)="receipt(p)">
+              <span class="main">
+                <strong>{{ money(p.amount) }}</strong>
+                <span class="sub">{{ formatDate(p.paidAt) }} · {{ methodLabel(p.method) }} · {{ p.invoice.invoiceNumber }}</span>
+              </span>
+              <span class="side">
+                <span class="link"><mat-icon>receipt</mat-icon> Receipt {{ p.receiptNumber }}</span>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </mat-tab>
+
+  <mat-tab [label]="openRequests() > 0 ? 'Repairs (' + openRequests() + ')' : 'Repairs'">
+    @if (requests().length === 0) {
+      <div class="empty">
+        <p>{{ loading() > 0 ? 'Loading...' : 'You have not reported any problems.' }}</p>
+        @if (active().length > 0 && loading() === 0) {
+          <button mat-stroked-button type="button" (click)="newRequest()">Report a problem</button>
+        }
+      </div>
+    } @else {
+      <ul class="list">
+        @for (r of requests(); track r.id) {
+          <li>
+            <button type="button" class="row" (click)="openRequest(r)">
+              <span class="main">
+                <strong>{{ r.title }}</strong>
+                <span class="sub">{{ r.requestNumber }} · {{ categoryLabel(r.category) }} · sent {{ formatDate(r.createdAt) }}</span>
+              </span>
+              <span class="side">
+                <span class="badge s-{{ r.status }}">{{ requestStatusLabel(r.status) }}</span>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </mat-tab>
+
+  <mat-tab label="Lease">
+    @if (leases().length === 0) {
+      <p class="empty">{{ loading() > 0 ? 'Loading...' : 'No lease found.' }}</p>
+    } @else {
+      @for (l of leases(); track l.id) {
+        <mat-card appearance="outlined" class="lease">
+          <mat-card-header>
+            <mat-card-title>{{ homeName(l) }}</mat-card-title>
+            <mat-card-subtitle>{{ leaseStatusLabel(l.status) }} · {{ leaseEndText(l) }}</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <dl class="facts">
+              <div><dt>Lease runs</dt><dd>{{ formatDate(l.startDate) }} to {{ formatDate(l.endDate) }}</dd></div>
+              <div><dt>Rent</dt><dd>{{ money(l.rentAmount) }} {{ perText(l.rentPeriod) }}</dd></div>
+              <div><dt>Billed</dt><dd>{{ frequencyLabel(l.paymentFrequency) }}, due on day {{ l.dueDay }}</dd></div>
+              <div><dt>Deposit</dt><dd>{{ money(l.depositAmount) }}</dd></div>
+            </dl>
+            <app-attachments ownerType="lease" [owner]="l.id" title="Documents" emptyText="No documents yet." />
+          </mat-card-content>
+        </mat-card>
+      }
+    }
+  </mat-tab>
+</mat-tab-group>

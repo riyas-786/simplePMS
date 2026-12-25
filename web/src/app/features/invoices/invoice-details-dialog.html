@@ -1,0 +1,66 @@
+<h2 mat-dialog-title>Invoice {{ shown().invoiceNumber }}</h2>
+
+<mat-dialog-content>
+  <dl class="facts">
+    <div><dt>Status</dt><dd>{{ statusLabel(shown().status) }}</dd></div>
+    <div><dt>Tenant</dt><dd>{{ shown().tenant.name }}</dd></div>
+    <div><dt>Unit</dt><dd>{{ shown().unit.unitNumber }}</dd></div>
+    <div><dt>For</dt><dd>{{ invoiceTitle(shown()) }}</dd></div>
+    <div><dt>Issued</dt><dd>{{ formatDate(shown().issueDate) }}</dd></div>
+    <div><dt>Due</dt><dd>{{ formatDate(shown().dueDate) }}</dd></div>
+    @if (shown().voidReason) {
+      <div><dt>Cancelled because</dt><dd class="wrap">{{ shown().voidReason }}</dd></div>
+    }
+    @if (shown().notes) {
+      <div><dt>Notes</dt><dd class="wrap">{{ shown().notes }}</dd></div>
+    }
+  </dl>
+
+  <h3>Charges</h3>
+  <ul class="items">
+    @for (item of shown().lineItems; track $index) {
+      <li>
+        <span class="what">{{ item.description }} <span class="kind">{{ lineTypeLabel(item.type) }}</span></span>
+        <span class="amt">{{ money(item.amount) }}</span>
+      </li>
+    }
+  </ul>
+
+  <dl class="totals">
+    <div><dt>Total</dt><dd>{{ money(shown().total) }}</dd></div>
+    <div><dt>Paid</dt><dd>{{ money(shown().amountPaid) }}</dd></div>
+    <div class="balance"><dt>Balance</dt><dd>{{ money(shown().balance) }}</dd></div>
+  </dl>
+
+  <h3>Payments</h3>
+  @if (error(); as message) {
+    <p class="problem">The payments could not be loaded: {{ message }}</p>
+  } @else if (detail(); as d) {
+    @if (d.payments.length === 0) {
+      <p class="muted">No payments yet.</p>
+    } @else {
+      <ul class="payments">
+        @for (p of d.payments; track p.id) {
+          <li [class.reversed]="p.status === 'reversed'">
+            <div class="row">
+              <span><strong>{{ p.receiptNumber }}</strong> · {{ formatWhen(p.paidAt) }} · {{ methodLabel(p.method) }}</span>
+              <span class="amt">{{ money(p.amount) }}</span>
+            </div>
+            @if (p.reference) {
+              <div class="muted small">Reference {{ p.reference }}</div>
+            }
+            @if (p.status === 'reversed') {
+              <div class="small">Reversed: {{ p.reversalReason }}</div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <mat-progress-bar mode="indeterminate" />
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Close</button>
+</mat-dialog-actions>

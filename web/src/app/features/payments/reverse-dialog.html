@@ -1,0 +1,41 @@
+<h2 mat-dialog-title>Reverse this payment?</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content>
+    <div class="warning">
+      <mat-icon>warning</mat-icon>
+      <span>
+        The {{ money(data.payment.amount) }} payment {{ data.payment.receiptNumber }} from {{ data.payment.tenant.name }}
+        will be marked as reversed, and invoice {{ data.payment.invoice.invoiceNumber }} owes that amount again.
+        The payment stays in the records, so nothing is lost. Use this for a payment entered by mistake or a cheque
+        that bounced. This cannot be undone; record a new payment if the money comes in later.
+      </span>
+    </div>
+
+    @if (error(); as message) {
+      <div class="alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Reason</mat-label>
+      <textarea matInput formControlName="reason" rows="3" maxlength="500" placeholder="For example: cheque bounced"></textarea>
+      @if (form.controls.reason.hasError('required')) {
+        <mat-error>Say why it is being reversed</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Keep payment</button>
+    <button mat-flat-button type="submit" class="danger" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        Reverse payment
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

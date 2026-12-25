@@ -1,0 +1,31 @@
+mat-dialog-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.warning,
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.warning {
+  background: var(--mat-sys-tertiary-container, #ffddb3);
+  color: var(--mat-sys-on-tertiary-container, #2a1800);
+}
+
+.alert {
+  align-items: center;
+  background: var(--mat-sys-error-container, #fdecea);
+  color: var(--mat-sys-on-error-container, #611a15);
+}
+
+.danger {
+  --mat-button-filled-container-color: var(--mat-sys-error, #b3261e);
+  --mat-button-filled-label-text-color: var(--mat-sys-on-error, #fff);
+}

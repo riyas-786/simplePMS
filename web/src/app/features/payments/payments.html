@@ -1,0 +1,190 @@
+<header class="page-head">
+  <div>
+    <h1>Payments</h1>
+    <p class="muted">Money received from tenants.</p>
+  </div>
+  @if (canRecord()) {
+    <button mat-flat-button type="button" (click)="record()">
+      <mat-icon>add</mat-icon>
+      Record payment
+    </button>
+  }
+</header>
+
+<section class="filters" aria-label="Filters">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Show</mat-label>
+    <mat-select [value]="status()" (selectionChange)="onStatus($event.value)">
+      <mat-option value="">All payments</mat-option>
+      @for (s of statusFilters; track s.value) {
+        <mat-option [value]="s.value">{{ s.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Paid by</mat-label>
+    <mat-select [value]="method()" (selectionChange)="onMethod($event.value)">
+      <mat-option value="">Any method</mat-option>
+      @for (m of methods; track m.value) {
+        <mat-option [value]="m.value">{{ m.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
+    <mat-label>Received from</mat-label>
+    <input matInput type="date" [formControl]="from" />
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
+    <mat-label>Received until</mat-label>
+    <input matInput type="date" [formControl]="to" />
+  </mat-form-field>
+
+  @if (tenant()) {
+    <span class="chip">
+      Tenant: {{ tenantName() }}
+      <button type="button" mat-icon-button aria-label="Show payments from all tenants" (click)="clearTenant()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </span>
+  }
+  @if (invoice()) {
+    <span class="chip">
+      Invoice: {{ invoiceNumber() }}
+      <button type="button" mat-icon-button aria-label="Show payments for all invoices" (click)="clearInvoice()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </span>
+  }
+  @if (lease()) {
+    <span class="chip">
+      One lease
+      <button type="button" mat-icon-button aria-label="Show payments for all leases" (click)="clearLease()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </span>
+  }
+</section>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (error(); as message) {
+  <div class="error-box" role="alert">
+    <mat-icon>error</mat-icon>
+    <span>{{ message }}</span>
+    <button mat-button type="button" (click)="reload()">Try again</button>
+  </div>
+}
+
+@if (rows().length > 0) {
+  <div class="table-wrap">
+    <table mat-table [dataSource]="rows()">
+      <ng-container matColumnDef="receipt">
+        <th mat-header-cell *matHeaderCellDef>Receipt</th>
+        <td mat-cell *matCellDef="let p">
+          <div class="name">{{ p.receiptNumber }}</div>
+          <div class="sub">{{ formatDate(p.paidAt) }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="who">
+        <th mat-header-cell *matHeaderCellDef>From</th>
+        <td mat-cell *matCellDef="let p">
+          <div>{{ p.tenant.name }}</div>
+          <div class="sub">{{ p.invoice.invoiceNumber }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="method">
+        <th mat-header-cell *matHeaderCellDef>Paid by</th>
+        <td mat-cell *matCellDef="let p">
+          <div>{{ methodLabel(p.method) }}</div>
+          @if (p.reference) {
+            <div class="sub">{{ p.reference }}</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="amount">
+        <th mat-header-cell *matHeaderCellDef class="num">Amount</th>
+        <td mat-cell *matCellDef="let p" class="num">
+          <span [class.struck]="p.status === 'reversed'">{{ money(p.amount) }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Status</th>
+        <td mat-cell *matCellDef="let p">
+          <span class="badge" [class.reversed]="p.status === 'reversed'" [attr.title]="p.reversalReason">
+            {{ statusLabel(p.status) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-head"><span class="visually-hidden">Actions</span></th>
+        <td mat-cell *matCellDef="let p" class="actions">
+          <button
+            mat-icon-button
+            type="button"
+            [matMenuTriggerFor]="rowMenu"
+            [matMenuTriggerData]="{ payment: p }"
+            [attr.aria-label]="'Actions for receipt ' + p.receiptNumber"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" [class.was-reversed]="row.status === 'reversed'"></tr>
+    </table>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 25, 50]"
+      (page)="onPage($event)"
+      showFirstLastButtons
+      aria-label="Choose a page of payments"
+    />
+  </div>
+} @else if (!loading() && !error()) {
+  <div class="empty">
+    <mat-icon>payments</mat-icon>
+    @if (hasFilters()) {
+      <h2>No payments match</h2>
+      <p class="muted">Try a different filter.</p>
+      <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+    } @else {
+      <h2>No payments yet</h2>
+      <p class="muted">When a tenant pays, record it here or from the invoice.</p>
+      @if (canRecord()) {
+        <button mat-flat-button type="button" (click)="record()">
+          <mat-icon>add</mat-icon>
+          Record payment
+        </button>
+      }
+    }
+  </div>
+}
+
+<mat-menu #rowMenu="matMenu">
+  <ng-template matMenuContent let-payment="payment">
+    <button mat-menu-item type="button" (click)="receipt(payment.id)">
+      <mat-icon>receipt</mat-icon>
+      <span>Receipt</span>
+    </button>
+    @if (canReverse() && payment.status === 'completed') {
+      <button mat-menu-item type="button" (click)="reverse(payment)">
+        <mat-icon>undo</mat-icon>
+        <span>Reverse payment</span>
+      </button>
+    }
+  </ng-template>
+</mat-menu>

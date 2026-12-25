@@ -1,0 +1,230 @@
+<header class="page-head">
+  <div>
+    <h1>Invoices</h1>
+    <p class="muted">What tenants owe, and what has been paid.</p>
+  </div>
+  <div class="head-actions">
+    @if (canCancel()) {
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="generate()"
+        [disabled]="generating()"
+        title="Rent invoices are created automatically. This creates any that are due right now."
+      >
+        <mat-icon>autorenew</mat-icon>
+        Create rent invoices now
+      </button>
+    }
+    @if (canEdit()) {
+      <button mat-flat-button type="button" (click)="addCharge()">
+        <mat-icon>add</mat-icon>
+        New charge
+      </button>
+    }
+  </div>
+</header>
+
+<section class="filters" aria-label="Filters">
+  <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+    <mat-label>Invoice number</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput [formControl]="search" placeholder="For example INV-2026-00012" autocomplete="off" />
+    @if (search.value) {
+      <button mat-icon-button matSuffix type="button" aria-label="Clear search" (click)="search.setValue('')">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Show</mat-label>
+    <mat-select [value]="status()" (selectionChange)="onStatus($event.value)">
+      <mat-option value="">All invoices</mat-option>
+      @for (s of statusFilters; track s.value) {
+        <mat-option [value]="s.value">{{ s.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Kind</mat-label>
+    <mat-select [value]="type()" (selectionChange)="onType($event.value)">
+      <mat-option value="">All kinds</mat-option>
+      @for (t of typeFilters; track t.value) {
+        <mat-option [value]="t.value">{{ t.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
+    <mat-label>Due from</mat-label>
+    <input matInput type="date" [formControl]="dueFrom" />
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
+    <mat-label>Due until</mat-label>
+    <input matInput type="date" [formControl]="dueTo" />
+  </mat-form-field>
+
+  @if (tenant()) {
+    <span class="chip">
+      Tenant: {{ tenantName() }}
+      <button type="button" mat-icon-button aria-label="Show invoices for all tenants" (click)="clearTenant()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </span>
+  }
+  @if (lease()) {
+    <span class="chip">
+      Lease: {{ leaseName() }}
+      <button type="button" mat-icon-button aria-label="Show invoices for all leases" (click)="clearLease()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </span>
+  }
+</section>
+
+@if (loading() || generating()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (error(); as message) {
+  <div class="error-box" role="alert">
+    <mat-icon>error</mat-icon>
+    <span>{{ message }}</span>
+    <button mat-button type="button" (click)="reload()">Try again</button>
+  </div>
+}
+
+@if (rows().length > 0) {
+  <div class="table-wrap">
+    <table mat-table [dataSource]="rows()">
+      <ng-container matColumnDef="invoice">
+        <th mat-header-cell *matHeaderCellDef>Invoice</th>
+        <td mat-cell *matCellDef="let i">
+          <div class="name">{{ i.invoiceNumber }}</div>
+          <div class="sub">{{ invoiceTitle(i) }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="who">
+        <th mat-header-cell *matHeaderCellDef>Tenant</th>
+        <td mat-cell *matCellDef="let i">
+          <div>{{ i.tenant.name }}</div>
+          <div class="sub">Unit {{ i.unit.unitNumber }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="due">
+        <th mat-header-cell *matHeaderCellDef>Due</th>
+        <td mat-cell *matCellDef="let i">
+          <div>{{ formatDate(i.dueDate) }}</div>
+          @if (dueHint(i)) {
+            <div class="sub" [class.late]="late(i)">{{ dueHint(i) }}</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="amount">
+        <th mat-header-cell *matHeaderCellDef class="num">Amount</th>
+        <td mat-cell *matCellDef="let i" class="num">
+          <div>{{ money(i.total) }}</div>
+          @if (i.status === 'partially_paid') {
+            <div class="sub">{{ money(i.balance) }} left</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Status</th>
+        <td mat-cell *matCellDef="let i">
+          <span class="badge" [class]="badge(i)">{{ statusText(i) }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-head"><span class="visually-hidden">Actions</span></th>
+        <td mat-cell *matCellDef="let i" class="actions">
+          <button
+            mat-icon-button
+            type="button"
+            [matMenuTriggerFor]="rowMenu"
+            [matMenuTriggerData]="{ invoice: i }"
+            [attr.aria-label]="'Actions for invoice ' + i.invoiceNumber"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" [class.cancelled]="row.status === 'void'"></tr>
+    </table>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 25, 50]"
+      (page)="onPage($event)"
+      showFirstLastButtons
+      aria-label="Choose a page of invoices"
+    />
+  </div>
+} @else if (!loading() && !error()) {
+  <div class="empty">
+    <mat-icon>receipt_long</mat-icon>
+    @if (hasFilters()) {
+      <h2>No invoices match</h2>
+      <p class="muted">Try a different search or filter.</p>
+      <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+    } @else {
+      <h2>No invoices yet</h2>
+      <p class="muted">Rent invoices appear when a lease is activated. You can also add a one-off charge.</p>
+      @if (canEdit()) {
+        <button mat-flat-button type="button" (click)="addCharge()">
+          <mat-icon>add</mat-icon>
+          New charge
+        </button>
+      }
+    }
+  </div>
+}
+
+<mat-menu #rowMenu="matMenu">
+  <ng-template matMenuContent let-invoice="invoice">
+    <button mat-menu-item type="button" (click)="details(invoice)">
+      <mat-icon>visibility</mat-icon>
+      <span>Details and payments</span>
+    </button>
+    @if (canEdit() && (invoice.status === 'open' || invoice.status === 'partially_paid')) {
+      <button mat-menu-item type="button" (click)="recordPayment(invoice)">
+        <mat-icon>payments</mat-icon>
+        <span>Record payment</span>
+      </button>
+    }
+    @if (canEdit() && (invoice.status === 'open' || invoice.status === 'partially_paid')) {
+      <button mat-menu-item type="button" (click)="remind(invoice)">
+        <mat-icon>forward_to_inbox</mat-icon>
+        <span>Send email reminder</span>
+      </button>
+      <button mat-menu-item type="button" (click)="whatsapp(invoice)">
+        <mat-icon>chat</mat-icon>
+        <span>WhatsApp reminder</span>
+      </button>
+    }
+    @if (canEdit() && (invoice.status === 'open' || invoice.status === 'partially_paid')) {
+      <button mat-menu-item type="button" (click)="edit(invoice)">
+        <mat-icon>edit</mat-icon>
+        <span>Edit</span>
+      </button>
+    }
+    @if (canCancel() && invoice.status === 'open') {
+      <button mat-menu-item type="button" (click)="cancelInvoice(invoice)">
+        <mat-icon>block</mat-icon>
+        <span>Cancel invoice</span>
+      </button>
+    }
+  </ng-template>
+</mat-menu>

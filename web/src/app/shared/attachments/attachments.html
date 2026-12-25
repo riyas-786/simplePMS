@@ -1,0 +1,73 @@
+<section class="attachments" [attr.aria-label]="title()">
+  <div class="head">
+    <h3>{{ title() }}@if (items().length > 0) { <span class="count">({{ items().length }})</span> }</h3>
+    @if (canUpload()) {
+      <label class="add">
+        <input
+          type="file"
+          multiple
+          [accept]="accept"
+          (change)="onPick($event)"
+          [disabled]="progress() !== null || items().length >= maxPerOwner()"
+        />
+        <span class="mdc-button mat-mdc-button mat-mdc-outlined-button">
+          <mat-icon>add_photo_alternate</mat-icon>
+          Add photos or files
+        </span>
+      </label>
+    }
+  </div>
+
+  @if (progress(); as p) {
+    <div class="progress" role="status">
+      Uploading {{ p.done + 1 > p.total ? p.total : p.done + 1 }} of {{ p.total }}...
+      <mat-progress-bar mode="determinate" [value]="(p.done / p.total) * 100" />
+    </div>
+  }
+
+  @if (problems().length > 0) {
+    <div class="problems" role="alert">
+      <mat-icon>error</mat-icon>
+      <ul>
+        @for (problem of problems(); track $index) {
+          <li>{{ problem }}</li>
+        }
+      </ul>
+      <button mat-icon-button type="button" (click)="dismissProblems()" aria-label="Dismiss"><mat-icon>close</mat-icon></button>
+    </div>
+  }
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  } @else if (loadError(); as message) {
+    <p class="problem">The files could not be loaded: {{ message }} <button mat-button type="button" (click)="refresh()">Try again</button></p>
+  } @else if (items().length === 0) {
+    <p class="muted">{{ emptyText() }}</p>
+  } @else {
+    <ul class="grid">
+      @for (a of items(); track a.id) {
+        <li>
+          <button type="button" class="thumb" (click)="open(a)" [attr.aria-label]="'Open ' + a.originalName">
+            @if (isImage(a.mimeType) && previews()[a.id]; as src) {
+              <img [src]="src" [alt]="a.originalName" />
+            } @else {
+              <mat-icon>{{ isPdf(a.mimeType) ? 'picture_as_pdf' : 'image' }}</mat-icon>
+            }
+          </button>
+          <div class="meta">
+            <span class="name" [title]="a.originalName">{{ a.originalName }}</span>
+            <span class="sub">{{ formatSize(a.size) }} · {{ formatDate(a.createdAt) }} {{ addedBy(a) }}</span>
+          </div>
+          @if (a.canDelete) {
+            <button mat-icon-button type="button" class="del" (click)="remove(a)" [attr.aria-label]="'Remove ' + a.originalName">
+              <mat-icon>delete</mat-icon>
+            </button>
+          }
+        </li>
+      }
+    </ul>
+    @if (canUpload()) {
+      <p class="hint">JPG, PNG, WebP or PDF, up to {{ maxMb }} MB each.</p>
+    }
+  }
+</section>

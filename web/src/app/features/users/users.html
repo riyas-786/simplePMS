@@ -1,0 +1,166 @@
+<header class="page-head">
+  <div>
+    <h1>Users</h1>
+    <p class="muted">Who can sign in, and what they can do.</p>
+  </div>
+  <button mat-flat-button type="button" (click)="add()">
+    <mat-icon>add</mat-icon>
+    New staff login
+  </button>
+</header>
+
+@if (newPassword(); as p) {
+  <div class="password-box" role="status">
+    <mat-icon>key</mat-icon>
+    <div>
+      New password for {{ p.name }}: <code>{{ p.password }}</code>
+      <div class="sub">It is shown only now. Pass it on privately; they can change it after signing in.</div>
+    </div>
+    <button mat-button type="button" (click)="dismissPassword()">Done</button>
+  </div>
+}
+
+<section class="filters" aria-label="Filters">
+  <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+    <mat-label>Search</mat-label>
+    <input matInput [formControl]="search" placeholder="Name or email" autocomplete="off" />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Show</mat-label>
+    <mat-select [value]="status()" (selectionChange)="onStatus($event.value)">
+      @for (s of statuses; track s.value) {
+        <mat-option [value]="s.value">{{ s.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Role</mat-label>
+    <mat-select [value]="role()" (selectionChange)="onRole($event.value)">
+      <mat-option value="">Any role</mat-option>
+      @for (r of roles; track r.value) {
+        <mat-option [value]="r.value">{{ r.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  @if (hasFilters()) {
+    <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
+  }
+</section>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (error(); as message) {
+  <div class="error-box" role="alert">
+    <mat-icon>error</mat-icon>
+    <span>{{ message }}</span>
+    <button mat-button type="button" (click)="reload()">Try again</button>
+  </div>
+}
+
+@if (rows().length > 0) {
+  <div class="table-wrap">
+    <table mat-table [dataSource]="rows()">
+      <ng-container matColumnDef="who">
+        <th mat-header-cell *matHeaderCellDef>Person</th>
+        <td mat-cell *matCellDef="let u">
+          <div class="name">{{ u.name }}@if (isMe(u)) { <span class="you">(you)</span> }</div>
+          <div class="sub">{{ u.email }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="role">
+        <th mat-header-cell *matHeaderCellDef>Role</th>
+        <td mat-cell *matCellDef="let u">{{ roleLabel(u.role) }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="phone">
+        <th mat-header-cell *matHeaderCellDef>Phone</th>
+        <td mat-cell *matCellDef="let u">{{ u.phone || '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Login</th>
+        <td mat-cell *matCellDef="let u">
+          <span class="badge" [class.off]="!u.isActive">{{ u.isActive ? 'Active' : 'Switched off' }}</span>
+          @if (u.createdAt) {
+            <div class="sub">Since {{ formatDate(u.createdAt) }}</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-head"><span class="visually-hidden">Actions</span></th>
+        <td mat-cell *matCellDef="let u" class="actions">
+          <button
+            mat-icon-button
+            type="button"
+            [matMenuTriggerFor]="rowMenu"
+            [matMenuTriggerData]="{ user: u }"
+            [attr.aria-label]="'Actions for ' + u.name"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" [class.is-off]="!row.isActive"></tr>
+    </table>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 25, 50]"
+      (page)="onPage($event)"
+      showFirstLastButtons
+      aria-label="Choose a page of users"
+    />
+  </div>
+} @else if (!loading() && !error()) {
+  <div class="empty">
+    <mat-icon>manage_accounts</mat-icon>
+    @if (hasFilters()) {
+      <h2>No one matches</h2>
+      <p class="muted">Try a different search or filter.</p>
+      <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+    } @else {
+      <h2>No logins yet</h2>
+      <button mat-flat-button type="button" (click)="add()">
+        <mat-icon>add</mat-icon>
+        New staff login
+      </button>
+    }
+  </div>
+}
+
+<mat-menu #rowMenu="matMenu">
+  <ng-template matMenuContent let-user="user">
+    <button mat-menu-item type="button" (click)="edit(user)">
+      <mat-icon>edit</mat-icon>
+      <span>Edit</span>
+    </button>
+    <button mat-menu-item type="button" (click)="resetPassword(user)">
+      <mat-icon>key</mat-icon>
+      <span>Set new password</span>
+    </button>
+    @if (canSwitchOff(user)) {
+      <button mat-menu-item type="button" (click)="switchOff(user)">
+        <mat-icon>block</mat-icon>
+        <span>Switch off login</span>
+      </button>
+    }
+    @if (canSwitchOn(user)) {
+      <button mat-menu-item type="button" (click)="switchOn(user)">
+        <mat-icon>check_circle</mat-icon>
+        <span>Switch login back on</span>
+      </button>
+    }
+  </ng-template>
+</mat-menu>

@@ -1,0 +1,138 @@
+<h2 mat-dialog-title>{{ editing ? 'Edit unit' : 'Add unit' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content>
+    @if (error(); as message) {
+      <div class="alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <div class="grid">
+      @if (editing) {
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Property</mat-label>
+          <input matInput [value]="data.unit?.property.name ?? ''" disabled />
+        </mat-form-field>
+      } @else {
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Property</mat-label>
+          <mat-select formControlName="property">
+            @for (p of activeProperties(); track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.property.hasError('required')) {
+            <mat-error>Choose the property this unit belongs to</mat-error>
+          }
+        </mat-form-field>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Unit number</mat-label>
+        <input matInput formControlName="unitNumber" maxlength="30" autocomplete="off" />
+        @if (form.controls.unitNumber.hasError('required')) {
+          <mat-error>Enter the unit number</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Floor (optional)</mat-label>
+        <input matInput type="number" formControlName="floor" step="1" inputmode="numeric" />
+        @if (form.controls.floor.hasError('pattern')) {
+          <mat-error>Use a whole number</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Bedrooms</mat-label>
+        <input matInput type="number" formControlName="bedrooms" min="0" step="1" inputmode="numeric" />
+        <mat-hint>0 means studio</mat-hint>
+        @if (form.controls.bedrooms.invalid) {
+          <mat-error>Enter 0 or more</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Bathrooms</mat-label>
+        <input matInput type="number" formControlName="bathrooms" min="0" step="0.5" inputmode="decimal" />
+        @if (form.controls.bathrooms.invalid) {
+          <mat-error>Enter 0 or more</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Area, sq ft (optional)</mat-label>
+        <input matInput type="number" formControlName="areaSqft" min="0" inputmode="decimal" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Rent ({{ data.currency }})</mat-label>
+        <input matInput type="number" formControlName="rentAmount" min="0" step="0.01" inputmode="decimal" />
+        @if (form.controls.rentAmount.invalid) {
+          <mat-error>Enter the rent</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>The rent is</mat-label>
+        <mat-select formControlName="rentPeriod">
+          @for (p of rentPeriods; track p.value) {
+            <mat-option [value]="p.value">{{ p.label }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>A day, a month or a year</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Deposit ({{ data.currency }})</mat-label>
+        <input matInput type="number" formControlName="depositAmount" min="0" step="0.01" inputmode="decimal" />
+        @if (form.controls.depositAmount.invalid) {
+          <mat-error>Enter 0 or more</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Status</mat-label>
+        <mat-select formControlName="status">
+          @if (lockStatus) {
+            <mat-option value="occupied">Occupied</mat-option>
+          }
+          @for (s of statuses; track s.value) {
+            <mat-option [value]="s.value">{{ s.label }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>
+          @if (lockStatus) {
+            This unit has an active lease. It becomes vacant when the lease ends.
+          } @else {
+            A unit becomes occupied when a lease for it is activated.
+          }
+        </mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Amenities (optional)</mat-label>
+        <input matInput formControlName="amenities" autocomplete="off" />
+        <mat-hint>Separate with commas, for example: Balcony, Parking</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Notes (optional)</mat-label>
+        <textarea matInput formControlName="notes" rows="3" maxlength="2000"></textarea>
+      </mat-form-field>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        {{ editing ? 'Save changes' : 'Add unit' }}
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

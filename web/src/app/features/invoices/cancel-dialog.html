@@ -1,0 +1,40 @@
+<h2 mat-dialog-title>Cancel invoice {{ data.invoice.invoiceNumber }}?</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content>
+    <div class="warning">
+      <mat-icon>warning</mat-icon>
+      <span>
+        This invoice for {{ data.invoice.tenant.name }} (unit {{ data.invoice.unit.unitNumber }}) will no longer count
+        as money owed. It stays in the records as cancelled. This cannot be undone. An invoice that already has
+        payments can only be cancelled after those payments are reversed.
+      </span>
+    </div>
+
+    @if (error(); as message) {
+      <div class="alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Reason</mat-label>
+      <textarea matInput formControlName="reason" rows="3" maxlength="500" placeholder="For example: charged by mistake"></textarea>
+      @if (form.controls.reason.hasError('required')) {
+        <mat-error>Say why it is being cancelled</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Keep invoice</button>
+    <button mat-flat-button type="submit" class="danger" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        Cancel invoice
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

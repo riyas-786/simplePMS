@@ -1,0 +1,52 @@
+<mat-dialog-content>
+  @if (error(); as message) {
+    <p class="problem">The receipt could not be loaded: {{ message }}</p>
+  } @else if (payment(); as p) {
+    <article class="receipt">
+      @if (company()) {
+        <div class="company">{{ company() }}</div>
+      }
+      <h2>Payment receipt</h2>
+      <div class="number">{{ p.receiptNumber }}</div>
+
+      @if (p.status === 'reversed') {
+        <div class="reversed">
+          This payment was reversed on {{ formatDate(p.reversedAt) }}.
+          @if (p.reversalReason) {
+            <span>Reason: {{ p.reversalReason }}</span>
+          }
+        </div>
+      }
+
+      <dl class="facts">
+        <div><dt>Date received</dt><dd>{{ formatDate(p.paidAt) }}</dd></div>
+        <div><dt>Received from</dt><dd>{{ p.tenant.name }}</dd></div>
+        <div><dt>For invoice</dt><dd>{{ p.invoice.invoiceNumber }}</dd></div>
+        <div><dt>Paid by</dt><dd>{{ methodLabel(p.method) }}</dd></div>
+        @if (p.reference) {
+          <div><dt>Reference</dt><dd>{{ p.reference }}</dd></div>
+        }
+        @if (p.recordedBy) {
+          <div><dt>Received by</dt><dd>{{ p.recordedBy.name }}</dd></div>
+        }
+      </dl>
+
+      <div class="amount" [class.struck]="p.status === 'reversed'">
+        <span>Amount received</span>
+        <strong>{{ money(p.amount) }}</strong>
+      </div>
+
+      <p class="thanks">Thank you.</p>
+    </article>
+  } @else {
+    <mat-progress-bar mode="indeterminate" />
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="no-print">
+  <button mat-button type="button" mat-dialog-close>Close</button>
+  <button mat-flat-button type="button" (click)="print()" [disabled]="!payment()">
+    <mat-icon>print</mat-icon>
+    Print
+  </button>
+</mat-dialog-actions>

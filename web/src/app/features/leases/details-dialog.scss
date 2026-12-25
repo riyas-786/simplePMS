@@ -1,0 +1,43 @@
+.facts {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+
+  div {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 12px;
+  }
+
+  dt {
+    color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .wrap {
+    white-space: pre-line;
+  }
+}
+
+h3 {
+  margin: 20px 0 8px;
+  font: var(--mat-sys-title-small, 500 0.875rem/1.4 sans-serif);
+}
+
+.renewals {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 480px) {
+  .facts div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

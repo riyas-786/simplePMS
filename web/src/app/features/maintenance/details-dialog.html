@@ -1,0 +1,162 @@
+<h2 mat-dialog-title>{{ shown().requestNumber }} · {{ shown().title }}</h2>
+
+<mat-dialog-content>
+  @if (notice(); as text) {
+    <div class="notice" role="status"><mat-icon>check_circle</mat-icon> {{ text }}</div>
+  }
+
+  <div class="badges">
+    <span class="badge s-{{ shown().status }}">{{ statusLabel(shown().status) }}</span>
+    <span class="badge p-{{ shown().priority }}">{{ priorityLabel(shown().priority) }} priority</span>
+    <span class="badge plain">{{ categoryLabel(shown().category) }}</span>
+  </div>
+
+  <p class="description">{{ shown().description }}</p>
+
+  <dl class="facts">
+    <div>
+      <dt>Where</dt>
+      <dd>{{ shown().property.name }}{{ shown().unit ? ' · unit ' + shown().unit?.unitNumber : ' · common area' }}</dd>
+    </div>
+    @if (shown().tenant; as t) {
+      <div>
+        <dt>Tenant</dt>
+        <dd>{{ t.name }}{{ t.phone ? ' · ' + t.phone : '' }}</dd>
+      </div>
+    }
+    <div>
+      <dt>Assigned to</dt>
+      <dd>
+        @if (shown().assignedTo; as a) {
+          {{ a.name }}{{ a.phone ? ' · ' + a.phone : '' }}
+        } @else {
+          <span class="muted">Nobody yet</span>
+        }
+      </dd>
+    </div>
+    @if (shown().scheduledFor) {
+      <div><dt>Planned for</dt><dd>{{ formatDate(shown().scheduledFor) }}</dd></div>
+    }
+    <div>
+      <dt>Entry</dt>
+      <dd>
+        {{ shown().permissionToEnter ? 'Tenant allows entry when nobody is home' : 'Tenant should be home' }}
+        @if (shown().accessNotes) {
+          <div class="muted">{{ shown().accessNotes }}</div>
+        }
+      </dd>
+    </div>
+    @if (shown().estimatedCost !== undefined && shown().estimatedCost !== null) {
+      <div><dt>Estimated cost</dt><dd>{{ money(shown().estimatedCost ?? 0) }}</dd></div>
+    }
+    @if (shown().actualCost !== undefined && shown().actualCost !== null) {
+      <div><dt>Real cost</dt><dd>{{ money(shown().actualCost ?? 0) }}</dd></div>
+    }
+    @if (shown().resolutionNotes) {
+      <div><dt>How it was fixed</dt><dd class="wrap">{{ shown().resolutionNotes }}</dd></div>
+    }
+    @if (shown().chargedInvoice; as inv) {
+      <div>
+        <dt>Billed to tenant</dt>
+        <dd>{{ inv.invoiceNumber }} · {{ money(shown().chargedAmount ?? 0) }}</dd>
+      </div>
+    }
+    <div>
+      <dt>Reported</dt>
+      <dd>{{ formatWhen(shown().createdAt) }} · {{ shown().source === 'tenant' ? 'by the tenant' : 'by staff' }}</dd>
+    </div>
+  </dl>
+
+  @if (error(); as message) {
+    <p class="problem">The full record could not be loaded: {{ message }}</p>
+  } @else if (!loaded()) {
+    <mat-progress-bar mode="indeterminate" />
+  } @else {
+    <h3>Comments</h3>
+    @if ((shown().comments ?? []).length === 0) {
+      <p class="muted">No comments yet.</p>
+    } @else {
+      <ul class="comments">
+        @for (c of shown().comments; track $index) {
+          <li [class.internal]="c.internal">
+            <div class="who">
+              <strong>{{ c.author?.name ?? 'Someone' }}</strong>
+              <span class="muted">{{ formatWhen(c.createdAt) }}</span>
+              @if (c.internal) {
+                <span class="tag">Internal</span>
+              }
+            </div>
+            <div class="wrap">{{ c.message }}</div>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (canComment) {
+      <form [formGroup]="commentForm" (ngSubmit)="addComment()" class="comment-form" novalidate>
+        @if (commentError(); as message) {
+          <p class="problem">{{ message }}</p>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Add a comment</mat-label>
+          <textarea matInput formControlName="message" rows="2" maxlength="2000"></textarea>
+        </mat-form-field>
+        <div class="comment-actions">
+          <mat-checkbox formControlName="internal">Internal note (the tenant will not see it)</mat-checkbox>
+          <button mat-stroked-button type="submit" [disabled]="commenting()">
+            @if (commenting()) {
+              <mat-spinner diameter="18" />
+            } @else {
+              Post
+            }
+          </button>
+        </div>
+      </form>
+    }
+
+    <app-attachments ownerType="maintenance" [owner]="shown().id" title="Photos and files" emptyText="No photos yet." />
+
+    <h3>History</h3>
+    <ul class="history">
+      @for (h of shown().statusHistory ?? []; track $index) {
+        <li>
+          <strong>{{ statusLabel(h.status) }}</strong>
+          <span class="muted"> · {{ formatWhen(h.changedAt) }}</span>
+          @if (h.note) {
+            <div class="muted wrap">{{ h.note }}</div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions>
+  <div class="actions">
+    @if (canAssign()) {
+      <button mat-stroked-button type="button" (click)="assign()">
+        <mat-icon>person_add</mat-icon>
+        {{ shown().assignedTo ? 'Reassign' : 'Assign' }}
+      </button>
+    }
+    @if (canChangeStatus()) {
+      <button mat-stroked-button type="button" (click)="changeStatus()">
+        <mat-icon>swap_horiz</mat-icon>
+        Change status
+      </button>
+    }
+    @if (canEdit()) {
+      <button mat-stroked-button type="button" (click)="edit()">
+        <mat-icon>edit</mat-icon>
+        Edit
+      </button>
+    }
+    @if (canCharge()) {
+      <button mat-stroked-button type="button" (click)="charge()">
+        <mat-icon>request_quote</mat-icon>
+        Charge tenant
+      </button>
+    }
+  </div>
+  <button mat-flat-button type="button" mat-dialog-close>Close</button>
+</mat-dialog-actions>

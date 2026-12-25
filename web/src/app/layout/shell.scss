@@ -1,0 +1,80 @@
+:host {
+  display: block;
+  height: 100vh;
+}
+
+.shell {
+  height: 100%;
+}
+
+.sidenav {
+  width: 248px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 12px;
+  font: var(--mat-sys-title-medium, 500 1.1rem/1.4 sans-serif);
+  color: var(--mat-sys-primary, inherit);
+}
+
+.brand .logo {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.12));
+}
+
+.spacer {
+  flex: 1;
+}
+
+.user-name {
+  margin-left: 4px;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 16px 12px;
+  font-size: 0.875rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.12));
+  margin-bottom: 4px;
+
+  span {
+    color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  }
+
+  .role {
+    text-transform: capitalize;
+  }
+}
+
+.content {
+  padding: 24px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+@media (max-width: 599px) {
+  .content {
+    padding: 16px;
+  }
+
+  .user-name {
+    display: none;
+  }
+}

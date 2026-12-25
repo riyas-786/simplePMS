@@ -1,0 +1,140 @@
+<h2 mat-dialog-title>
+  @if (existing) {
+    Edit {{ existing.requestNumber }}
+  } @else {
+    New maintenance request
+  }
+</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content>
+    @if (error(); as message) {
+      <div class="alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    @if (!full) {
+      <div class="note">
+        <mat-icon>info</mat-icon>
+        <span>You can set when the work is planned, what it really cost, and how it was fixed.</span>
+      </div>
+    }
+
+    <div class="grid">
+      @if (!existing) {
+        <mat-form-field appearance="outline">
+          <mat-label>Property</mat-label>
+          <mat-select formControlName="property" (selectionChange)="onProperty($event.value)">
+            @for (p of properties(); track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.property.invalid) {
+            <mat-error>Choose the property</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Unit</mat-label>
+          <mat-select formControlName="unit">
+            <mat-option value="">Common area (no unit)</mat-option>
+            @for (u of units(); track u.id) {
+              <mat-option [value]="u.id">{{ u.unitNumber }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>The tenant is filled in from the unit's current lease.</mat-hint>
+        </mat-form-field>
+      }
+
+      @if (full) {
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>What needs doing</mat-label>
+          <input matInput formControlName="title" maxlength="150" autocomplete="off" placeholder="For example: Kitchen tap is leaking" />
+          @if (form.controls.title.invalid) {
+            <mat-error>Give it a short title (at least 3 letters)</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Details</mat-label>
+          <textarea matInput formControlName="description" rows="3" maxlength="4000"></textarea>
+          @if (form.controls.description.invalid) {
+            <mat-error>Describe the problem</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Kind of work</mat-label>
+          <mat-select formControlName="category">
+            @for (c of categories; track c.value) {
+              <mat-option [value]="c.value">{{ c.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>How urgent</mat-label>
+          <mat-select formControlName="priority">
+            @for (p of priorities; track p.value) {
+              <mat-option [value]="p.value">{{ p.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-checkbox formControlName="permissionToEnter" class="full check">
+          The tenant allows entry when nobody is home
+        </mat-checkbox>
+
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>How to get in (optional)</mat-label>
+          <input matInput formControlName="accessNotes" maxlength="500" autocomplete="off" />
+        </mat-form-field>
+      }
+
+      @if (existing) {
+        <mat-form-field appearance="outline">
+          <mat-label>Planned for</mat-label>
+          <input matInput type="date" formControlName="scheduledFor" />
+        </mat-form-field>
+
+        @if (full) {
+          <mat-form-field appearance="outline">
+            <mat-label>Estimated cost ({{ data.currency }})</mat-label>
+            <input matInput type="number" formControlName="estimatedCost" min="0" step="0.01" inputmode="decimal" />
+            @if (form.controls.estimatedCost.invalid) {
+              <mat-error>Use an amount of 0 or more, with at most 2 decimals</mat-error>
+            }
+          </mat-form-field>
+        }
+
+        <mat-form-field appearance="outline">
+          <mat-label>Real cost ({{ data.currency }})</mat-label>
+          <input matInput type="number" formControlName="actualCost" min="0" step="0.01" inputmode="decimal" />
+          @if (form.controls.actualCost.invalid) {
+            <mat-error>Use an amount of 0 or more, with at most 2 decimals</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>How it was fixed (optional)</mat-label>
+          <textarea matInput formControlName="resolutionNotes" rows="2" maxlength="2000"></textarea>
+        </mat-form-field>
+      }
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving() || loadingLists()">
+      @if (saving()) {
+        <mat-spinner diameter="20" />
+      } @else if (existing) {
+        Save changes
+      } @else {
+        Create request
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

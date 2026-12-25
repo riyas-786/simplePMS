@@ -1,0 +1,45 @@
+<h2 mat-dialog-title>Lease details</h2>
+
+<mat-dialog-content>
+  <dl class="facts">
+    <div><dt>Status</dt><dd>{{ statusLabel(data.lease.status) }}</dd></div>
+    <div><dt>Unit</dt><dd>{{ data.lease.unit.unitNumber }}{{ data.lease.unit.property ? ', ' + data.lease.unit.property.name : '' }}</dd></div>
+    <div><dt>Tenant</dt><dd>{{ data.lease.tenant.name }}{{ data.lease.tenant.phone ? ' · ' + data.lease.tenant.phone : '' }}</dd></div>
+    <div><dt>Period</dt><dd>{{ formatDate(data.lease.startDate) }} to {{ formatDate(data.lease.endDate) }}</dd></div>
+    <div><dt>Rent</dt><dd>{{ money(data.lease.rentAmount) }} {{ perText(data.lease.rentPeriod) }}</dd></div>
+    <div><dt>Deposit</dt><dd>{{ money(data.lease.depositAmount) }}</dd></div>
+    <div><dt>Invoiced</dt><dd>{{ frequencyLabel(data.lease.paymentFrequency) }}, due on day {{ data.lease.dueDay }}</dd></div>
+    @if (data.lease.activatedAt) {
+      <div><dt>Activated</dt><dd>{{ formatDate(data.lease.activatedAt) }}</dd></div>
+    }
+    @if (data.lease.terminatedAt) {
+      <div><dt>Ended early on</dt><dd>{{ formatDate(data.lease.terminatedAt) }}</dd></div>
+    }
+    @if (data.lease.terminationReason) {
+      <div><dt>Reason</dt><dd>{{ data.lease.terminationReason }}</dd></div>
+    }
+    @if (data.lease.notes) {
+      <div><dt>Notes</dt><dd class="wrap">{{ data.lease.notes }}</dd></div>
+    }
+  </dl>
+
+  @if (data.lease.renewals.length > 0) {
+    <h3>Renewals</h3>
+    <ul class="renewals">
+      @for (r of data.lease.renewals; track r.renewedAt) {
+        <li>
+          <strong>{{ formatDate(r.renewedAt) }}</strong>: end date {{ formatDate(r.previousEndDate) }} to
+          {{ formatDate(r.newEndDate) }}.
+          @if (r.newRentAmount !== r.previousRentAmount) {
+            <span>Rent {{ money(r.previousRentAmount) }} to {{ money(r.newRentAmount) }} from {{ formatDate(r.effectiveFrom) }}.</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+  <app-attachments ownerType="lease" [owner]="data.lease.id" title="Documents" emptyText="No documents attached. Add the signed lease as a PDF or photo." />
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Close</button>
+</mat-dialog-actions>
