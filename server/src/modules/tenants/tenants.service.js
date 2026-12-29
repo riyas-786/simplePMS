@@ -2,6 +2,7 @@ const { pool, filter, insert, update: updateRow, camel, compact } = require('../
 const ApiError = require('../../utils/ApiError');
 const { parsePagination, buildMeta, likePattern } = require('../../utils/pagination');
 const { removeAllFor } = require('../attachments/attachments.cleanup');
+const { startOfTodayUtc } = require('../../utils/dates');
 
 // A tenant as the website sees it. `user` can be a ready { id, email, isActive } object; otherwise it is just the id.
 function shapeTenant(row, user) {
@@ -71,10 +72,28 @@ async function list(query) {
     }
   }
 
+  // Unpaid money per tenant, across all their leases (ended ones too). Void invoices are left out.
+  // Overdue means the same as on an invoice: the due date is before today.
+  const dues = new Map();
+  if (rows.length) {
+    const sums = (
+      await pool.query(
+        `SELECT tenant_id, sum(balance) AS outstanding,
+                coalesce(sum(balance) FILTER (WHERE due_date < $2), 0) AS overdue
+         FROM invoices WHERE tenant_id = ANY($1) AND status IN ('open', 'partially_paid')
+         GROUP BY tenant_id`,
+        [rows.map((t) => t.id), startOfTodayUtc()]
+      )
+    ).rows;
+    for (const s of sums) dues.set(s.tenant_id, s);
+  }
+
   const data = rows.map((t) => ({
     ...shapeTenant(t),
     hasPortalLogin: Boolean(t.user_id),
     activeLease: activeByTenant.get(t.id) || null,
+    outstanding: Number(dues.get(t.id)?.outstanding || 0),
+    overdue: Number(dues.get(t.id)?.overdue || 0),
   }));
   return { data, meta: buildMeta(pg, total) };
 }

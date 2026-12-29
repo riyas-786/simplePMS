@@ -97,6 +97,20 @@ tr.inactive td {
   }
 }
 
+.money {
+  text-align: right;
+  white-space: nowrap;
+
+  a {
+    color: inherit;
+    font-weight: 500;
+  }
+
+  a.late {
+    color: var(--mat-sys-error, #b3261e);
+  }
+}
+
 .actions,
 .actions-head {
   width: 56px;

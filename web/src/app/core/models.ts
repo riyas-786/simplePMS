@@ -189,6 +189,8 @@ export interface Tenant {
   hasPortalLogin?: boolean;
   isActive: boolean;
   activeLease?: TenantLeaseSummary | null;
+  outstanding?: number; // unpaid on all invoices (list only)
+  overdue?: number; // the part of it past its due date (list only)
   createdAt: string;
   updatedAt: string;
 }

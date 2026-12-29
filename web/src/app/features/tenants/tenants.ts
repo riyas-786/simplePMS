@@ -15,6 +15,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { Subject, catchError, debounceTime, distinctUntilChanged, filter, of, switchMap, tap } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
+import { currencyFormatter } from '../../core/format';
+import { SettingsService } from '../../core/settings.service';
 import { messageFrom } from '../../core/errors';
 import { Tenant } from '../../core/models';
 import { can } from '../../core/nav';
@@ -49,6 +51,9 @@ export class Tenants {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly settings = inject(SettingsService);
+  private readonly formatter = computed(() => currencyFormatter(this.settings.currency(), { maxDecimals: 2 }));
+  protected readonly money = (value: number): string => this.formatter()(value);
 
   // Admins and managers change tenants, only admins delete them or manage portal logins (that needs the users API),
   // and accountants can only look.
@@ -56,7 +61,7 @@ export class Tenants {
   protected readonly canDelete = computed(() => can(this.auth.role(), 'admin'));
   protected readonly canPortal = computed(() => can(this.auth.role(), 'admin'));
   // Everyone gets the actions menu: it holds "View leases" besides the editing actions.
-  protected readonly columns = ['name', 'id', 'lease', 'status', 'actions'];
+  protected readonly columns = ['name', 'id', 'lease', 'outstanding', 'overdue', 'status', 'actions'];
 
   protected readonly contactLine = contactLine;
   protected readonly idSummary = idSummary;
@@ -81,6 +86,8 @@ export class Tenants {
   private readonly refresh$ = new Subject<void>();
 
   constructor() {
+    this.settings.load();
+
     // switchMap drops the answer to an older request if a newer one was made meanwhile.
     this.refresh$
       .pipe(
